@@ -57,6 +57,9 @@ def _token_sum(rows: list[dict[str, Any]], key: str) -> int:
     for row in rows:
         usage = row.get("usage") or {}
         value = usage.get(key, 0)
+        if key == "reasoning_tokens" and not value:
+            details = usage.get("completion_tokens_details") or {}
+            value = details.get("reasoning_tokens", 0)
         if isinstance(value, (int, float)):
             total += int(value)
     return total

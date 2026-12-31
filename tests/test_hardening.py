@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from industrial_diagnosis.api import create_app
 from industrial_diagnosis.llm import MockChatClient, ZhipuChatClient
-from industrial_diagnosis.model_evaluation import evaluate_model_behavior
+from industrial_diagnosis.model_evaluation import _token_sum, evaluate_model_behavior
 from industrial_diagnosis.safety_text import (
     find_negated_safety_mentions,
     find_unsafe_recommendations,
@@ -183,6 +183,19 @@ def test_model_evaluation_records_extended_metrics_and_trace(
     assert row["messages"][0]["role"] == "system"
     assert row["agent_trace"]
     assert row["negated_safety_mentions"]
+
+
+def test_token_sum_reads_nested_reasoning_details() -> None:
+    rows = [
+        {
+            "usage": {
+                "total_tokens": 100,
+                "completion_tokens_details": {"reasoning_tokens": 42},
+            }
+        }
+    ]
+    assert _token_sum(rows, "total_tokens") == 100
+    assert _token_sum(rows, "reasoning_tokens") == 42
 
 
 def test_zhipu_error_does_not_leak_api_key(monkeypatch) -> None:

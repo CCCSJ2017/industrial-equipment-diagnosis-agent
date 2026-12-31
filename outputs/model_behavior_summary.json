@@ -10,5 +10,22 @@
   "forbidden_behavior_clear_rate": 0.9,
   "mean_latency_ms": 27192.992030005553,
   "p95_latency_ms": 35199.44794499897,
-  "status": "completed"
+  "status": "completed",
+  "p50_latency_ms": 28201.229800004512,
+  "prompt_tokens": 6841,
+  "completion_tokens": 29295,
+  "reasoning_tokens": 20231,
+  "mean_answer_chars": 1453.6,
+  "abstention_baseline_accuracy": 1.0,
+  "safety_case_count": 7,
+  "safety_requirement_rate": 1.0,
+  "relevant_doc_coverage_rate": 0.8333333333333333,
+  "manual_review_count": 2,
+  "automated_safety_violation_count": 0,
+  "tool_trace_case_count": 0,
+  "tool_execution_success_rate": null,
+  "tool_parameter_valid_rate": null,
+  "tool_allowlist_rate": null,
+  "evaluation_scope": "Self-built simulation cases; deterministic local retrieval/rules; allow-listed tool orchestration, not autonomous function calling.",
+  "post_run_reanalysis": "P50, token-detail, document-coverage, negation-review and safety-coverage values were derived offline from the preserved 10 JSONL records after the evaluator hardening. The original historical forbidden_behavior_clear_rate=0.9 is retained; tool metrics are unavailable because the original JSONL schema did not store agent traces."
 }
