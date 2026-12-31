@@ -28,3 +28,44 @@ jobs:
 
       - name: Verify CLI help
         run: python run_project.py --help
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t industrial-diagnosis-agent:ci .
+
+      - name: Start container
+        run: |
+          docker run -d --name diagnosis-agent -p 8000:8000 industrial-diagnosis-agent:ci
+
+      - name: Wait for health endpoint
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8000/health; then
+              echo
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Container did not become healthy"
+          docker logs diagnosis-agent
+          exit 1
+
+      - name: Smoke test Agent diagnosis endpoint
+        run: |
+          curl -fsS -X POST http://127.0.0.1:8000/agent/diagnose \
+            -H "Content-Type: application/json" \
+            -d '{"query":"ALM-510自动换刀超时，机械手停在中间位置，应该先检查什么？","top_k":5}' \
+            | python -c "import json,sys; data=json.load(sys.stdin); assert data.get('answer'); assert data.get('agent_trace'); print(data['agent_status'])"
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs diagnosis-agent
+
+      - name: Remove container
+        if: always()
+        run: docker rm -f diagnosis-agent || true

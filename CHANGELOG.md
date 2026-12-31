@@ -18,6 +18,8 @@
 - Added OOD abstention Precision/Recall, tool-selection accuracy, required-citation hit rate, parse-result and answer-length comparison fields.
 - Passed Agent tool traces into grounded model messages and added explicit FastAPI response models/startup initialization logs.
 - Added an opt-in `online` pytest marker and a final one-case `glm-5.4` smoke record; default test runs remain offline.
+- Reran the final labeled 10-case `glm-5.4` evaluation and preserved the honest 90% format/required-behavior result caused by an E001 citation-heading format drift.
+- Added a GitHub Actions Docker build/run smoke job for `/health` and `/agent/diagnose`.
 
 ## 0.5.0
 

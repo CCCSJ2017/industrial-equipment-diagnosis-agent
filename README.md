@@ -170,7 +170,11 @@ python run_project.py --model-eval-online --model-eval-max-cases 10
 
 在线评测逐例结果写入 `outputs/model_behavior_case_results.jsonl`，汇总写入 `outputs/model_behavior_summary.json`；最终离线 mock 10 例为避免覆盖在线记录，另存为 `outputs/mock_model_behavior_case_results.jsonl` 和 `outputs/mock_model_behavior_summary.json`。字段包括请求 ID、system/user 消息、规则基线回答、引用、token、延迟、安全检查、相关文档覆盖、工具轨迹、工具选择/参数正确率、解析结果和答案长度差。
 
-2026-12-31 使用有效新 Key 和 `glm-5.4` 完成 10 例真实请求：请求成功率、格式合规率、有效引用率和必须行为命中率均为 100%，平均延迟约 27.19 秒、P95 约 35.20 秒。当时自动禁止项清除率为 90%，唯一未通过项是“严禁继续运行”被旧关键词逻辑误判；该否定语境问题已由 `safety_text.py` 修正并补充回归测试。完成工具 trace 回灌、独立行为标签集和 API 响应模型补强后，又执行了 1 例最终在线冒烟，记录见 `outputs/online_smoke_final_summary.json` 与 `outputs/online_smoke_final_cases.jsonl`；该冒烟用于验证最终消息拼装和解析链路，不替代此前 10 例汇总。该结果只代表指定仿真案例、提示词和模型版本，不代表真实工厂安全认证。
+2026-12-31 较早版本曾使用 `glm-5.4` 完成 10 例真实请求，请求成功率、格式合规率、有效引用率和必须行为命中率均为 100%，平均延迟约 27.19 秒、P95 约 35.20 秒；当时自动禁止项清除率为 90%，其中 E001 的“严禁继续运行”属于旧关键词逻辑未识别否定语境，后续已由 `safety_text.py` 修正并补充回归测试。
+
+完成独立行为标签集、工具 trace 回灌、API 响应模型和最终评测字段补强后，又在最终评测器版本上重跑 10 例：请求成功率为 10/10，引用有效率、必须引用率、安全要求覆盖率、本地工具选择/执行/参数正确率均为 100%，但**格式合规率和必须行为命中率均为 90%**。未通过案例 E001 的引用内容有效，却把要求的逐字字段写成 Markdown 标题 `## 证据引用`，说明真实模型仍存在输出格式漂移；应用层校验失败时会保留规则基线回答并记录降级，不能把最终在线结果表述为格式 100%。本次平均延迟约 30.81 秒、P95 约 41.75 秒、总 token 42,919。工具指标来自确定性白名单编排和本地规划器回归，不代表模型自主 function-calling 能力。该结果只代表指定仿真案例、提示词和模型版本，不代表真实工厂安全认证。
+
+最终代码补强后的 1 例在线冒烟另存于 `outputs/online_smoke_final_summary.json` 与 `outputs/online_smoke_final_cases.jsonl`；完整最终 10 例以 `outputs/model_behavior_summary.json` 和 `outputs/model_behavior_case_results.jsonl` 为准。
 
 ### Docker
 
@@ -190,7 +194,7 @@ docker run --rm -p 8000:8000 `
   industrial-equipment-diagnosis:0.6.0
 ```
 
-容器默认启动 `--agent`，但不会在未提供 Key 时强制启用 LLM；无 Key 时仍可运行确定性规则和工具接口。
+容器默认启动 `--agent`，但不会在未提供 Key 时强制启用 LLM；无 Key 时仍可运行确定性规则和工具接口。GitHub Actions 的 `docker-smoke` 任务会在标准 Linux Runner 上实际执行镜像构建、容器启动、`/health` 轮询和 `/agent/diagnose` POST 冒烟。
 
 ## 运行方式
 
