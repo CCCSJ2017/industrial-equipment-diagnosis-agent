@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from industrial_diagnosis.assistant import DiagnosticAssistant
+from industrial_diagnosis.api import serve
+from industrial_diagnosis.config import AppConfig
+from industrial_diagnosis.llm import MockChatClient, ZhipuChatClient
+from industrial_diagnosis.model_evaluation import evaluate_model_behavior
+from industrial_diagnosis.tools import DiagnosticAgent, DiagnosticToolRegistry
+from industrial_diagnosis.evaluate import run_evaluation
+from industrial_diagnosis.ingestion import build_knowledge_base
+from industrial_diagnosis.report import run_report
+from industrial_diagnosis.sensor import evaluate_ai4i
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="工业设备知识库与故障辅助诊断系统")
+    parser.add_argument("--query", help="中文故障描述。指定后只运行一次诊断查询")
+    parser.add_argument("--top-k", type=int, default=5, help="返回的知识片段数量")
+    parser.add_argument("--output", default="outputs", help="输出目录")
+    parser.add_argument("--seed", type=int, default=2026, help="评测随机种子")
+    parser.add_argument("--json", action="store_true", help="以 JSON 输出单次诊断结果")
+    parser.add_argument("--serve", action="store_true", help="启动本地 JSON API")
+    parser.add_argument("--host", default="127.0.0.1", help="API 监听地址")
+    parser.add_argument("--port", type=int, default=8000, help="API 监听端口")
+    parser.add_argument("--llm", action="store_true", help="启用智谱大模型生成")
+    parser.add_argument("--agent", action="store_true", help="启用受控工具 Agent API")
+    parser.add_argument("--model-eval", action="store_true", help="运行模型行为评测，默认使用 mock")
+    parser.add_argument("--model-eval-online", action="store_true", help="使用智谱 API 运行模型行为评测")
+    parser.add_argument("--model-eval-max-cases", type=int, default=None, help="限制模型行为评测案例数")
+    args = parser.parse_args()
+
+    project_root = Path(__file__).resolve().parent
+    data_dir = project_root / "data"
+    output_dir = project_root / args.output
+    knowledge_base = build_knowledge_base(data_dir, output_dir)
+    config = AppConfig.from_env()
+    llm_client = None
+    if args.llm or config.generation_enabled:
+        config.require_api_key()
+        llm_client = ZhipuChatClient(
+            api_key=config.zhipu_api_key,
+            model=config.zhipu_model,
+            base_url=config.zhipu_base_url,
+            timeout_seconds=config.request_timeout_seconds,
+            max_retries=config.max_retries,
+        )
+    assistant = DiagnosticAssistant(knowledge_base.retriever, knowledge_base.rules, llm_client)
+    tools = DiagnosticToolRegistry(knowledge_base.retriever, knowledge_base.rules)
+    agent = DiagnosticAgent(assistant, tools) if args.agent else None
+
+    if args.serve:
+        serve(assistant, host=args.host, port=args.port, agent=agent)
+        return
+
+    if args.query:
+        result = agent.run(args.query, top_k=args.top_k) if agent else assistant.ask(args.query, top_k=args.top_k)
+        if args.json:
+            import json
+
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            print(result["answer"])
+        return
+
+    evaluation = run_evaluation(
+        assistant=assistant,
+        cases_path=data_dir / "evaluation_cases.jsonl",
+        output_dir=output_dir,
+        seed=args.seed,
+        ood_cases_path=data_dir / "ood_cases.jsonl",
+        holdout_cases_path=data_dir / "holdout_cases.jsonl",
+        evidence_annotations_path=data_dir / "evidence_annotations.jsonl",
+    )
+    if not args.query and not args.serve:
+        evaluation["sensor"] = evaluate_ai4i(
+            data_dir / "public" / "ai4i2020.csv",
+            output_dir,
+            seed=args.seed,
+        )
+    if args.model_eval or args.model_eval_online:
+        if args.model_eval_online:
+            config.require_api_key()
+            eval_client = ZhipuChatClient(
+                api_key=config.zhipu_api_key,
+                model=config.zhipu_model,
+                base_url=config.zhipu_base_url,
+                timeout_seconds=config.request_timeout_seconds,
+                max_retries=config.max_retries,
+            )
+        else:
+            eval_client = MockChatClient()
+        evaluation["model_behavior"] = evaluate_model_behavior(
+            assistant=assistant,
+            transport=eval_client,
+            cases_path=data_dir / "evaluation_cases.jsonl",
+            output_dir=output_dir,
+            max_cases=args.model_eval_max_cases,
+        )
+    run_report(
+        output_dir=output_dir,
+        knowledge_base=knowledge_base,
+        evaluation=evaluation,
+    )
+    print("Industrial equipment diagnosis project complete")
+    print(f"Output directory: {output_dir.resolve()}")
+    for key, value in evaluation["headline"].items():
+        print(f"{key}: {value}")
+
+
+if __name__ == "__main__":
+    main()
+

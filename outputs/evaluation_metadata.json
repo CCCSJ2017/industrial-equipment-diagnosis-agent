@@ -1,0 +1,10 @@
+{
+  "seed": 2026,
+  "stochastic_steps": false,
+  "regression_cases": 30,
+  "ood_cases": 11,
+  "holdout_cases": 20,
+  "gold_evidence_cases": 10,
+  "retrieval_top_k": 5,
+  "latency_scope": "in-memory retrieval and rule diagnosis on the local process"
+}

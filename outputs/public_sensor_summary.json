@@ -1,0 +1,10 @@
+{
+  "dataset": "UCI AI4I 2020 Predictive Maintenance Dataset",
+  "rows": 10000,
+  "positive_failure_rate": 0.0339,
+  "best_model": "random_forest",
+  "best_test_average_precision": 0.6923340712164547,
+  "best_test_roc_auc": 0.9376098830258561,
+  "best_test_f1": 0.6530612244897959,
+  "split": "70% chronological train, 15% validation, 15% test"
+}

@@ -1,0 +1,12 @@
+{
+  "regression": {
+    "cases": 30,
+    "exact_signal_overlap_cases": 28,
+    "exact_signal_overlap_rate": 0.9333333333333333
+  },
+  "holdout": {
+    "cases": 20,
+    "exact_signal_overlap_cases": 6,
+    "exact_signal_overlap_rate": 0.3
+  }
+}

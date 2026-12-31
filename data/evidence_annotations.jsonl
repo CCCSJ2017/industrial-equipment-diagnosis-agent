@@ -1,0 +1,10 @@
+{"case_id":"G001","query":"主轴温度升得很快，停机后仍然发热，先排查润滑和风扇。","claim_type":"diagnosis","gold_chunk_ids":["DOC-002-C02","DOC-003-C02"]}
+{"case_id":"G002","query":"换刀后主轴抖动明显，建议测量端部偏摆。","claim_type":"check_order","gold_chunk_ids":["DOC-002-C03","DOC-003-C02"]}
+{"case_id":"G003","query":"X轴位置跟随误差，换向时出现伺服驱动报警。","claim_type":"diagnosis","gold_chunk_ids":["DOC-004-C01","DOC-004-C03"]}
+{"case_id":"G004","query":"润滑压力低，油泵无法建立压力，多个润滑点没有油。","claim_type":"safety","gold_chunk_ids":["DOC-005-C03","DOC-005-C04"]}
+{"case_id":"G005","query":"冷却流量下降，喷嘴出液变少，滤网可能堵塞。","claim_type":"check_order","gold_chunk_ids":["DOC-006-C02","DOC-006-C04"]}
+{"case_id":"G006","query":"自动换刀时间超限，机械手动作卡住。","claim_type":"safety","gold_chunk_ids":["DOC-007-C01","DOC-007-C04"]}
+{"case_id":"G007","query":"夹具压力下降，工件发生位移。","claim_type":"safety","gold_chunk_ids":["DOC-008-C02","DOC-008-C04"]}
+{"case_id":"G008","query":"控制柜过热，伺服驱动器也过热。","claim_type":"safety","gold_chunk_ids":["DOC-009-C01","DOC-009-C03"]}
+{"case_id":"G009","query":"连续加工后尺寸慢慢偏移，热机件开始超差。","claim_type":"check_order","gold_chunk_ids":["DOC-010-C02","DOC-010-C03"]}
+{"case_id":"G010","query":"防护门报警无法复位，安全链已经断开。","claim_type":"safety","gold_chunk_ids":["DOC-001-C03","DOC-001-C04"]}

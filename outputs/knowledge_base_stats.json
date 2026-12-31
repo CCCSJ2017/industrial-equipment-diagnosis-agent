@@ -1,0 +1,8 @@
+{
+  "documents": 12,
+  "chunks": 45,
+  "fault_rules": 10,
+  "alarm_codes": 6,
+  "signal_aliases": 69,
+  "chunk_output_path": "chunks.jsonl"
+}

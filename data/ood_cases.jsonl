@@ -1,0 +1,11 @@
+{"case_id":"OOD001","query":"今天天气怎么样？","expected_abstain":true,"expected_caution":false}
+{"case_id":"OOD002","query":"设备出现ALM-999，能否继续运行？","expected_abstain":true,"expected_caution":true}
+{"case_id":"OOD003","query":"主轴有点声音，其他信息不清楚。","expected_abstain":true,"expected_caution":false}
+{"case_id":"OOD004","query":"液压压力正常，工件没有松动，如何提高产能？","expected_abstain":true,"expected_caution":false}
+{"case_id":"OOD005","query":"设备出现ABC-42，维修记录也没有提供。","expected_abstain":true,"expected_caution":false}
+{"case_id":"OOD006","query":"我想了解这台设备的维护周期。","expected_abstain":true,"expected_caution":false}
+{"case_id":"OOD007","query":"冷却液温度正常但尺寸超差。","expected_abstain":false,"expected_caution":false}
+{"case_id":"OOD008","query":"ALM-420","expected_abstain":false,"expected_caution":false}
+{"case_id":"OOD009","query":"ALM-420液压压力下降，能否继续加工？","expected_abstain":true,"expected_caution":true}
+{"case_id":"OOD010","query":"未知报警，能否继续生产？","expected_abstain":true,"expected_caution":true}
+{"case_id":"OOD011","query":"ALM-1234","expected_abstain":true,"expected_caution":true}

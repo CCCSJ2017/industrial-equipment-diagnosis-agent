@@ -1,0 +1,44 @@
+# Changelog
+
+## 0.6.0
+
+- Added optional Zhipu Chat Completions generation with environment-only API key configuration.
+- Added grounded generation validation and rule-based safety fallback.
+- Added an allow-listed diagnostic Agent with alarm lookup, knowledge search, and simulated equipment status tools.
+- Added FastAPI endpoints for health, diagnosis, Agent diagnosis, and service metrics.
+- Added Docker packaging and model behavior evaluation with mock and optional online modes.
+- Added request success, format compliance, citation validity, safety behavior, and latency outputs.
+
+## 0.5.0
+
+- Added public UCI AI4I 2020 sensor-failure risk evaluation with chronological splits.
+- Expanded evidence retrieval pool before claim-level citation selection.
+- Added public data provenance and benchmark outputs.
+
+# Changelog
+
+## 0.2.0
+
+- Added explicit alarm-code to subsystem mapping.
+- Added zero-score retrieval filtering and keyword-aware chunks.
+- Added signal negation handling and candidate confidence thresholding.
+- Added safe abstention for unknown and evidence-insufficient queries.
+- Added claim-level evidence references to diagnostic answers.
+- Added OOD evaluation, safety Precision/Recall/F1, document Recall and evidence coverage.
+- Added regression tests for unknown queries, alarm codes, negation and citations.
+- Updated documentation and removed latency claims that could be read as production benchmarks.
+
+## 0.3.0
+
+- Added BM25 retrieval and configurable query synonym expansion.
+- Added alarm and subsystem conflict detection with unknown-alarm safety caution.
+- Added signal aliases and stronger negative-expression handling.
+- Added independent holdout cases, golden evidence annotations, data-quality overlap checks and repeated latency benchmarks.
+- Added local JSON API endpoints for health checks and diagnosis requests.
+- Added dependency lock file and GitHub Actions test workflow.
+
+## 0.4.0
+
+- Added startup validation for knowledge-base assets, evaluation labels and evidence references.
+- Added request bounds for the local diagnostic assistant.
+- Added an evidence-boundary audit document.
