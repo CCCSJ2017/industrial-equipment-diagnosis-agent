@@ -135,7 +135,6 @@ class VectorStore:
         self.pgvector_native = (
             self.dialect == "postgresql"
             and backend in {"auto", "pgvector"}
-            and self.dimension == 256
         )
         self._init_schema()
 
@@ -153,8 +152,9 @@ class VectorStore:
                         CREATE TABLE IF NOT EXISTS knowledge_vectors (
                             chunk_id VARCHAR(160) PRIMARY KEY,
                             doc_id VARCHAR(160) NOT NULL,
-                            embedding vector(256) NOT NULL,
+                            embedding vector NOT NULL,
                             metadata_json TEXT NOT NULL DEFAULT '{}',
+                            dimension INTEGER NOT NULL DEFAULT 256,
                             updated_at VARCHAR(40) NOT NULL
                         )
                         """
@@ -170,9 +170,21 @@ class VectorStore:
                             doc_id VARCHAR(160) NOT NULL,
                             embedding_json {vector_type} NOT NULL,
                             metadata_json TEXT NOT NULL,
+                            dimension INTEGER NOT NULL DEFAULT 256,
                             updated_at VARCHAR(40) NOT NULL
                         )
                         """
+                    )
+                )
+            existing_columns = {
+                column["name"]
+                for column in inspect(conn).get_columns("knowledge_vectors")
+            }
+            if "dimension" not in existing_columns:
+                conn.execute(
+                    text(
+                        "ALTER TABLE knowledge_vectors "
+                        "ADD COLUMN dimension INTEGER NOT NULL DEFAULT 256"
                     )
                 )
             existing_indexes = {
@@ -202,12 +214,13 @@ class VectorStore:
                     conn.execute(
                         text(
                             """
-                            INSERT INTO knowledge_vectors(chunk_id, doc_id, embedding, metadata_json, updated_at)
-                            VALUES (:chunk_id, :doc_id, CAST(:embedding AS vector), :metadata, :updated_at)
+                            INSERT INTO knowledge_vectors(chunk_id, doc_id, embedding, metadata_json, dimension, updated_at)
+                            VALUES (:chunk_id, :doc_id, CAST(:embedding AS vector), :metadata, :dimension, :updated_at)
                             ON CONFLICT(chunk_id) DO UPDATE SET
                                 doc_id=EXCLUDED.doc_id,
                                 embedding=EXCLUDED.embedding,
                                 metadata_json=EXCLUDED.metadata_json,
+                                dimension=EXCLUDED.dimension,
                                 updated_at=EXCLUDED.updated_at
                             """
                         ),
@@ -216,6 +229,7 @@ class VectorStore:
                             "doc_id": chunk.get("doc_id", ""),
                             "embedding": _pg_vector_literal(vector),
                             "metadata": metadata,
+                            "dimension": len(vector),
                             "updated_at": updated_at,
                         },
                     )
@@ -223,22 +237,24 @@ class VectorStore:
                     conn.execute(
                         text(
                             """
-                            INSERT INTO knowledge_vectors(chunk_id, doc_id, embedding_json, metadata_json, updated_at)
-                            VALUES (:chunk_id, :doc_id, :embedding, :metadata, :updated_at)
+                            INSERT INTO knowledge_vectors(chunk_id, doc_id, embedding_json, metadata_json, dimension, updated_at)
+                            VALUES (:chunk_id, :doc_id, :embedding, :metadata, :dimension, :updated_at)
                             ON CONFLICT(chunk_id) DO UPDATE SET
                                 doc_id=EXCLUDED.doc_id,
                                 embedding_json=EXCLUDED.embedding_json,
                                 metadata_json=EXCLUDED.metadata_json,
+                                dimension=EXCLUDED.dimension,
                                 updated_at=EXCLUDED.updated_at
                             """
-                            if self.dialect == "sqlite"
+                            if self.dialect in {"sqlite", "postgresql"}
                             else """
-                            INSERT INTO knowledge_vectors(chunk_id, doc_id, embedding_json, metadata_json, updated_at)
-                            VALUES (:chunk_id, :doc_id, :embedding, :metadata, :updated_at)
+                            INSERT INTO knowledge_vectors(chunk_id, doc_id, embedding_json, metadata_json, dimension, updated_at)
+                            VALUES (:chunk_id, :doc_id, :embedding, :metadata, :dimension, :updated_at)
                             ON DUPLICATE KEY UPDATE
                                 doc_id=VALUES(doc_id),
                                 embedding_json=VALUES(embedding_json),
                                 metadata_json=VALUES(metadata_json),
+                                dimension=VALUES(dimension),
                                 updated_at=VALUES(updated_at)
                             """
                         ),
@@ -247,6 +263,7 @@ class VectorStore:
                             "doc_id": chunk.get("doc_id", ""),
                             "embedding": json.dumps(vector),
                             "metadata": metadata,
+                            "dimension": len(vector),
                             "updated_at": updated_at,
                         },
                     )
@@ -259,40 +276,37 @@ class VectorStore:
         doc_ids: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         top_k = max(1, min(int(top_k), 20))
-        params: dict[str, Any] = {"limit": top_k}
-        where = ""
+        params: dict[str, Any] = {
+            "limit": top_k,
+            "dimension": len(query_vector),
+        }
+        clauses = ["dimension = :dimension"]
         if doc_ids:
-            where = "WHERE doc_id IN :doc_ids"
+            clauses.append("doc_id IN :doc_ids")
             params["doc_ids"] = tuple(doc_ids)
+        where = "WHERE " + " AND ".join(clauses)
         with self.engine.connect() as conn:
             if self.pgvector_native:
                 params["embedding"] = _pg_vector_literal(query_vector)
-                rows = conn.execute(
-                    text(
-                        f"""
-                        SELECT chunk_id, doc_id, metadata_json,
-                               1 - (embedding <=> CAST(:embedding AS vector)) AS score
-                        FROM knowledge_vectors
-                        {where}
-                        ORDER BY embedding <=> CAST(:embedding AS vector)
-                        LIMIT :limit
-                        """
-                    ).bindparams(_in_expanding("doc_ids")) if doc_ids else text(
-                        """
-                        SELECT chunk_id, doc_id, metadata_json,
-                               1 - (embedding <=> CAST(:embedding AS vector)) AS score
-                        FROM knowledge_vectors
-                        ORDER BY embedding <=> CAST(:embedding AS vector)
-                        LIMIT :limit
-                        """
-                    ),
-                    params,
-                ).mappings().all()
+                statement = text(
+                    f"""
+                    SELECT chunk_id, doc_id, metadata_json,
+                           1 - (embedding <=> CAST(:embedding AS vector)) AS score
+                    FROM knowledge_vectors
+                    {where}
+                    ORDER BY embedding <=> CAST(:embedding AS vector)
+                    LIMIT :limit
+                    """
+                )
+                if doc_ids:
+                    statement = statement.bindparams(_in_expanding("doc_ids"))
+                rows = conn.execute(statement, params).mappings().all()
                 return [_row_to_result(row) for row in rows]
 
-            sql = "SELECT chunk_id, doc_id, embedding_json, metadata_json FROM knowledge_vectors"
-            if doc_ids:
-                sql += " WHERE doc_id IN :doc_ids"
+            sql = (
+                "SELECT chunk_id, doc_id, embedding_json, metadata_json "
+                f"FROM knowledge_vectors {where}"
+            )
             statement = text(sql)
             if doc_ids:
                 statement = statement.bindparams(_in_expanding("doc_ids"))
