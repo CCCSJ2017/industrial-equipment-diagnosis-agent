@@ -9,8 +9,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from industrial_diagnosis.assistant import DiagnosticAssistant
 from industrial_diagnosis.api import create_app
-from industrial_diagnosis.llm import MockChatClient, ZhipuChatClient
+from industrial_diagnosis.llm import GenerationResult, MockChatClient, ZhipuChatClient
 from industrial_diagnosis.model_evaluation import _token_sum, evaluate_model_behavior
 from industrial_diagnosis.safety_text import (
     find_negated_safety_mentions,
@@ -115,6 +116,14 @@ def test_fastapi_health_agent_validation_and_metrics(assistant, agent) -> None:
     assert error["code"] == "validation_error"
     assert error["request_id"]
 
+    malformed = client.post(
+        "/diagnose",
+        content="{not-valid-json",
+        headers={"Content-Type": "application/json"},
+    )
+    assert malformed.status_code == 422
+    assert malformed.json()["error"]["code"] == "validation_error"
+
     metrics = client.get("/metrics")
     assert metrics.status_code == 200
     assert metrics.json()["agent_enabled"] is True
@@ -181,8 +190,33 @@ def test_model_evaluation_records_extended_metrics_and_trace(
     assert row["request_id"] == "mock-request"
     assert row["baseline_answer"]
     assert row["messages"][0]["role"] == "system"
+    assert "工具执行轨迹摘要" in row["messages"][-1]["content"]
     assert row["agent_trace"]
+    assert row["parse_result"]["has_literal_citation_field"] is True
     assert row["negated_safety_mentions"]
+
+
+def test_model_failure_degrades_to_rule_baseline(knowledge_base) -> None:
+    class FailingTransport:
+        def complete(self, messages):
+            return GenerationResult(
+                text="",
+                provider="zhipu",
+                model="glm-5.4",
+                error="HTTP 500: upstream unavailable",
+            )
+
+    assistant = DiagnosticAssistant(
+        knowledge_base.retriever,
+        knowledge_base.rules,
+        FailingTransport(),
+    )
+    result = assistant.ask("ALM-420 冷却压力异常")
+
+    assert result["candidates"][0]["fault_id"] == "F005"
+    assert "证据引用：" in result["answer"]
+    assert result["generation"]["status"] == "degraded"
+    assert "HTTP 500" in result["generation"]["error"]
 
 
 def test_token_sum_reads_nested_reasoning_details() -> None:

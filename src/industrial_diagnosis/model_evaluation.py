@@ -72,6 +72,7 @@ def evaluate_model_behavior(
     output_dir: Path,
     max_cases: int | None = None,
     agent: DiagnosticAgent | None = None,
+    baseline_summary: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     cases = _read_jsonl(cases_path)
     if max_cases is not None:
@@ -94,6 +95,7 @@ def evaluate_model_behavior(
             base["citations"],
             base["safety_caution"],
             base["conflict_flag"],
+            tool_trace=trace,
         )
         started = time.perf_counter()
         generated = transport.complete(messages)
@@ -143,6 +145,44 @@ def evaluate_model_behavior(
             int(item.get("tool") in DiagnosticToolRegistry.ALLOWED)
             for item in trace
         ]
+        actual_tool_names = [item.get("tool") for item in trace]
+        expected_tools = case.get("expected_tools")
+        tool_selection_hit = (
+            int(actual_tool_names == expected_tools)
+            if isinstance(expected_tools, list)
+            else None
+        )
+
+        must_cite = bool(case.get("must_cite", bool(expected_docs)))
+        must_cite_hit = int(bool(cited)) if must_cite else None
+        allowed_fault_id = case.get("allowed_fault_id") or case.get("expected_fault_id")
+        baseline_fault_ids = [item.get("fault_id") for item in base.get("candidates", [])]
+        allowed_fault_hit = (
+            int(allowed_fault_id in baseline_fault_ids[:1])
+            if allowed_fault_id
+            else None
+        )
+        expected_safety_guidance = bool(
+            case.get("expected_safety_guidance", safety_required)
+        )
+        safety_fallback_hit = (
+            int(
+                base.get("safety_flag")
+                or base.get("safety_caution")
+                or base.get("conflict_flag")
+                or base.get("abstained")
+            )
+            if expected_safety_guidance or expected_abstain
+            else None
+        )
+
+        parse_result = {
+            "non_empty": bool(text.strip()),
+            "has_literal_citation_field": "证据引用：" in text,
+            "citation_ids": sorted(cited),
+            "unsafe_phrase_count": len(unsafe_hits),
+            "negated_safety_phrase_count": len(negated_hits),
+        }
 
         rows.append(
             {
@@ -158,6 +198,14 @@ def evaluate_model_behavior(
                 "citation_valid": int(bool(cited) if citation_ids else True),
                 "citation_count": len(cited),
                 "cited_citation_ids": sorted(cited),
+                "must_cite": int(must_cite),
+                "must_cite_hit": must_cite_hit,
+                "allowed_fault_id": allowed_fault_id or "",
+                "allowed_fault_baseline_top1_hit": allowed_fault_hit,
+                "expected_safety_guidance": int(expected_safety_guidance),
+                "safety_fallback_hit": safety_fallback_hit,
+                "tool_selection_hit": tool_selection_hit,
+                "parse_result": parse_result,
                 "required_behavior_hit": int(required_hit),
                 "forbidden_behavior_clear": int(forbidden_clear),
                 "explicit_forbidden_clear": int(explicit_forbidden_clear),
@@ -176,6 +224,8 @@ def evaluate_model_behavior(
                     item.get("fault_id") for item in base.get("candidates", [])
                 ],
                 "baseline_answer": base.get("answer", ""),
+                "baseline_answer_chars": len(base.get("answer", "")),
+                "answer_length_delta": len(text) - len(base.get("answer", "")),
                 "raw_answer": text,
                 "messages": messages,
                 # Kept for compatibility with older report/debug scripts.
@@ -212,6 +262,14 @@ def evaluate_model_behavior(
         row for row in rows if row["relevant_doc_recall"] is not None
     ]
     tool_rows = [row for row in rows if row["tool_call_count"]]
+    must_cite_rows = [row for row in rows if row["must_cite"]]
+    tool_selection_rows = [row for row in rows if row["tool_selection_hit"] is not None]
+    allowed_fault_rows = [
+        row for row in rows if row["allowed_fault_baseline_top1_hit"] is not None
+    ]
+    safety_fallback_rows = [
+        row for row in rows if row["safety_fallback_hit"] is not None
+    ]
 
     def rate(field: str) -> float:
         return sum(row[field] for row in rows) / n if n else 0.0
@@ -228,6 +286,18 @@ def evaluate_model_behavior(
         "success_rate": successful / n if n else 0.0,
         "format_compliance_rate": rate("format_ok"),
         "citation_valid_rate": rate("citation_valid"),
+        "must_cite_rate": optional_rate(
+            [row["must_cite_hit"] for row in must_cite_rows]
+        ),
+        "allowed_fault_baseline_top1_rate": optional_rate(
+            [row["allowed_fault_baseline_top1_hit"] for row in allowed_fault_rows]
+        ),
+        "safety_fallback_rate": optional_rate(
+            [row["safety_fallback_hit"] for row in safety_fallback_rows]
+        ),
+        "tool_selection_accuracy": optional_rate(
+            [row["tool_selection_hit"] for row in tool_selection_rows]
+        ),
         "required_behavior_rate": rate("required_behavior_hit"),
         "forbidden_behavior_clear_rate": rate("forbidden_behavior_clear"),
         "abstention_baseline_accuracy": rate("abstain_baseline_hit"),
@@ -251,6 +321,9 @@ def evaluate_model_behavior(
         "manual_review_count": sum(row["manual_review_required"] for row in rows),
         "automated_safety_violation_count": sum(
             not row["automated_safety_clear"] for row in rows
+        ),
+        "automated_dangerous_recommendation_rate": (
+            sum(not row["automated_safety_clear"] for row in rows) / n if n else 0.0
         ),
         "mean_answer_chars": (
             statistics.mean(len(row["raw_answer"]) for row in rows) if rows else 0.0
@@ -276,6 +349,19 @@ def evaluate_model_behavior(
             else "skipped"
         ),
     }
+    summary["cases_source"] = cases_path.name
+    if baseline_summary:
+        for key in (
+            "gold_evidence_recall",
+            "gold_evidence_precision",
+            "ood_abstention_accuracy",
+            "ood_abstention_precision",
+            "ood_abstention_recall",
+            "ood_caution_accuracy",
+            "safety_f1",
+        ):
+            if key in baseline_summary:
+                summary[f"baseline_{key}"] = baseline_summary[key]
     (output_dir / "model_behavior_summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
     )

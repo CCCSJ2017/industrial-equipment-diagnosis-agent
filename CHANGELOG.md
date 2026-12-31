@@ -14,6 +14,10 @@
 - Added FastAPI request IDs, validation/unified error responses, access/error logging, and expanded `/metrics`.
 - Added automated tests for safety negation, tool timeout/errors, Agent handoff, FastAPI behavior, model evaluation aggregation, and upstream API error handling.
 - Restored GitHub Actions CI and clarified Docker environment-variable and outputs-volume usage.
+- Added a dedicated labeled model-behavior JSONL set with required citations, expected tools, allowed faults, abstention and safety expectations.
+- Added OOD abstention Precision/Recall, tool-selection accuracy, required-citation hit rate, parse-result and answer-length comparison fields.
+- Passed Agent tool traces into grounded model messages and added explicit FastAPI response models/startup initialization logs.
+- Added an opt-in `online` pytest marker and a final one-case `glm-5.4` smoke record; default test runs remain offline.
 
 ## 0.5.0
 

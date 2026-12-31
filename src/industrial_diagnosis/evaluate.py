@@ -358,6 +358,19 @@ def run_evaluation(
     ood_caution_accuracy = (
         float(ood_frame["caution_hit"].mean()) if not ood_frame.empty else 0.0
     )
+    if not ood_frame.empty:
+        ood_true_positive = int(((ood_frame["expected_abstain"] == 1) & (ood_frame["abstained"] == 1)).sum())
+        ood_false_positive = int(((ood_frame["expected_abstain"] == 0) & (ood_frame["abstained"] == 1)).sum())
+        ood_false_negative = int(((ood_frame["expected_abstain"] == 1) & (ood_frame["abstained"] == 0)).sum())
+        ood_abstention_precision = _safe_div(
+            ood_true_positive, ood_true_positive + ood_false_positive
+        )
+        ood_abstention_recall = _safe_div(
+            ood_true_positive, ood_true_positive + ood_false_negative
+        )
+    else:
+        ood_abstention_precision = 0.0
+        ood_abstention_recall = 0.0
     summary_rows = [
         {"metric": "retrieval_hit_rate_at_3", "value": retrieval_hybrid["hit_rate_at_3"]},
         {"metric": "retrieval_hit_rate_at_5", "value": retrieval_hybrid["hit_rate_at_5"]},
@@ -374,6 +387,8 @@ def run_evaluation(
         {"metric": "safety_f1", "value": safety["f1"]},
         {"metric": "safety_false_positive_rate", "value": safety["false_positive_rate"]},
         {"metric": "ood_abstention_accuracy", "value": ood_abstention_accuracy},
+        {"metric": "ood_abstention_precision", "value": ood_abstention_precision},
+        {"metric": "ood_abstention_recall", "value": ood_abstention_recall},
         {"metric": "ood_caution_accuracy", "value": ood_caution_accuracy},
         {"metric": "mean_total_latency_ms", "value": float(case_frame["latency_ms"].mean())},
         {"metric": "p95_total_latency_ms", "value": float(case_frame["latency_ms"].quantile(0.95))},

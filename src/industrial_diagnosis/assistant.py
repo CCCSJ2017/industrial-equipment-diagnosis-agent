@@ -110,6 +110,7 @@ class DiagnosticAssistant:
         messages = build_grounded_messages(
             result["query"], result["candidates"], result["citations"],
             result["safety_caution"], result["conflict_flag"],
+            tool_trace=result.get("agent_trace"),
         )
         generated = self.llm_client.complete(messages)
         if generated.ok and self._generation_is_safe(generated.text, result):
@@ -141,8 +142,6 @@ class DiagnosticAssistant:
         if self.llm_client is None:
             return {"provider": "rules", "model": "none", "status": "baseline"}
         enriched = dict(result)
-        enriched["grounded_prompt"] += "\n\n工具执行轨迹摘要：\n" + "\n".join(
-            f"{item['tool']}: {'成功' if item['ok'] else '失败'}" for item in trace
-        )
+        enriched["agent_trace"] = trace
         return self._generate(enriched)
 

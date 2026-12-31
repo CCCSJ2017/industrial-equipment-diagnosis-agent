@@ -14,9 +14,11 @@ safety_recall,1.0
 safety_f1,1.0
 safety_false_positive_rate,0.0
 ood_abstention_accuracy,1.0
+ood_abstention_precision,1.0
+ood_abstention_recall,1.0
 ood_caution_accuracy,1.0
-mean_total_latency_ms,4.2855133341314895
-p95_total_latency_ms,5.309594993013889
+mean_total_latency_ms,3.9367566680690893
+p95_total_latency_ms,4.812405003758612
 holdout_fault_top1_accuracy,1.0
 holdout_fault_top3_accuracy,1.0
 holdout_citation_coverage,0.75

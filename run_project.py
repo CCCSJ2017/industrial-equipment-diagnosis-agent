@@ -36,6 +36,7 @@ def main() -> None:
     parser.add_argument("--model-eval", action="store_true", help="运行模型行为评测，默认使用 mock")
     parser.add_argument("--model-eval-online", action="store_true", help="使用智谱 API 运行模型行为评测")
     parser.add_argument("--model-eval-max-cases", type=int, default=None, help="限制模型行为评测案例数")
+    parser.add_argument("--model-eval-cases", default=None, help="自定义模型行为评测 JSONL 路径")
     args = parser.parse_args()
 
     project_root = Path(__file__).resolve().parent
@@ -110,13 +111,23 @@ def main() -> None:
             )
         else:
             eval_client = MockChatClient()
+        if args.model_eval_cases:
+            model_cases_path = Path(args.model_eval_cases)
+            if not model_cases_path.is_absolute():
+                model_cases_path = project_root / model_cases_path
+        else:
+            labeled_cases = data_dir / "model_behavior_cases.jsonl"
+            model_cases_path = (
+                labeled_cases if labeled_cases.exists() else data_dir / "evaluation_cases.jsonl"
+            )
         evaluation["model_behavior"] = evaluate_model_behavior(
             assistant=assistant,
             transport=eval_client,
-            cases_path=data_dir / "evaluation_cases.jsonl",
+            cases_path=model_cases_path,
             output_dir=output_dir,
             max_cases=args.model_eval_max_cases,
             agent=agent,
+            baseline_summary=evaluation.get("summary"),
         )
     if not (args.model_eval or args.model_eval_online):
         existing_model_summary = output_dir / "model_behavior_summary.json"

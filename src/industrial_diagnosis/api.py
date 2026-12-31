@@ -36,8 +36,35 @@ if FastAPI is not None:
         mode: Literal["hybrid", "vector", "lexical", "bm25"] = "hybrid"
         filters: dict[str, str | list[str]] | None = None
 
+    class HealthResponse(BaseModel):
+        status: str
+        service: str
+        request_id: str
+
+    class MetricsResponse(BaseModel):
+        service: str
+        version: str
+        uptime_seconds: float
+        request_count: int
+        error_count: int
+        llm_enabled: bool
+        agent_enabled: bool
+        planner_type: str
+
+    class DiagnoseResponse(BaseModel):
+        # The diagnosis payload intentionally contains many optional evaluation
+        # fields; allow them while still providing a named response schema.
+        model_config = {"extra": "allow"}
+
+        query: str | None = None
+        answer: str | None = None
+        request_id: str | None = None
+
 else:  # pragma: no cover - only used when optional API dependencies are absent.
     DiagnoseRequest = None
+    HealthResponse = None
+    MetricsResponse = None
+    DiagnoseResponse = None
 
 
 def configure_logging(level: str = "INFO") -> None:
@@ -129,6 +156,12 @@ def create_app(
     started_at = time.time()
     request_count = 0
     error_count = 0
+    logger.info(
+        "api_initialized version=%s agent_enabled=%s llm_enabled=%s",
+        app.version,
+        agent is not None,
+        assistant.llm_client is not None,
+    )
 
     def error_body(
         request: Request,
@@ -219,7 +252,7 @@ def create_app(
             status_code=500,
         )
 
-    @app.get("/health")
+    @app.get("/health", response_model=HealthResponse)
     def health(request: Request) -> dict[str, str]:
         return {
             "status": "ok",
@@ -227,7 +260,7 @@ def create_app(
             "request_id": request.state.request_id,
         }
 
-    @app.post("/diagnose")
+    @app.post("/diagnose", response_model=DiagnoseResponse)
     def diagnose_endpoint(request: DiagnoseRequest, http_request: Request) -> dict[str, Any]:
         try:
             result = assistant.ask(
@@ -241,7 +274,7 @@ def create_app(
         except (ValueError, TypeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/agent/diagnose")
+    @app.post("/agent/diagnose", response_model=DiagnoseResponse)
     def agent_endpoint(request: DiagnoseRequest, http_request: Request) -> dict[str, Any]:
         if agent is None:
             raise HTTPException(status_code=503, detail="agent is not configured")
@@ -252,7 +285,7 @@ def create_app(
         except (ValueError, TypeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.get("/metrics")
+    @app.get("/metrics", response_model=MetricsResponse)
     def metrics() -> dict[str, Any]:
         return {
             "service": "industrial-diagnosis",

@@ -27,5 +27,20 @@
   "tool_parameter_valid_rate": null,
   "tool_allowlist_rate": null,
   "evaluation_scope": "Self-built simulation cases; deterministic local retrieval/rules; allow-listed tool orchestration, not autonomous function calling.",
-  "post_run_reanalysis": "P50, token-detail, document-coverage, negation-review and safety-coverage values were derived offline from the preserved 10 JSONL records after the evaluator hardening. The original historical forbidden_behavior_clear_rate=0.9 is retained; tool metrics are unavailable because the original JSONL schema did not store agent traces."
+  "post_run_reanalysis": "P50, token-detail, document-coverage, negation-review and safety-coverage values were derived offline from the preserved 10 JSONL records after the evaluator hardening. The original historical forbidden_behavior_clear_rate=0.9 is retained; tool metrics are unavailable because the original JSONL schema did not store agent traces.",
+  "baseline_gold_evidence_recall": 0.7,
+  "baseline_gold_evidence_precision": 0.4666666666666667,
+  "baseline_ood_abstention_precision": 1.0,
+  "baseline_ood_abstention_recall": 1.0,
+  "baseline_ood_abstention_accuracy": 1.0,
+  "labeled_cases_source": "data/model_behavior_cases.jsonl",
+  "historical_online_note": "The 10 successful Zhipu records predate the labeled tool-selection schema and do not contain agent traces; tool_selection_accuracy and per-case must_cite fields are therefore available for new mock/online runs, not backfilled as if originally measured.",
+  "must_cite_rate": 1.0,
+  "must_cite_case_count": 10,
+  "must_cite_hit_count": 10,
+  "total_tokens": 36136,
+  "tool_selection_accuracy": null,
+  "tool_selection_measured": false,
+  "automated_dangerous_recommendation_rate": 0.0,
+  "dangerous_recommendation_rate_basis": "Negation-aware post-run phrase review of the 10 stored answers found no unnegated affirmative dangerous-work instruction. The original keyword forbidden_behavior_clear_rate remains unchanged and includes the E001/E010 negation false positives."
 }

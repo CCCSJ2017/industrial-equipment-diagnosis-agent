@@ -46,6 +46,7 @@ industrial_equipment_diagnosis/
 │   ├── documents.jsonl
 │   ├── fault_rules.json
 │   ├── evaluation_cases.jsonl
+│   ├── model_behavior_cases.jsonl
 │   ├── holdout_cases.jsonl
 │   ├── evidence_annotations.jsonl
 │   ├── ood_cases.jsonl
@@ -88,7 +89,7 @@ industrial_equipment_diagnosis/
     └── figures/
 ```
 
-> Git 仓库目录名沿用历史的 `industrial_equipment_diagnosis_v0.5.0`，软件包版本为 `0.6.0`；目录名不代表当前代码版本。
+> **为什么目录还叫 `v0.5.0`：** 带 `.git` 提交历史、GitHub 远端和已推送版本的工作目录是 `industrial_equipment_diagnosis_v0.5.0`；最初解压的 `v0.6.0` 目录只是源码副本，没有 Git 历史。因此开发和提交保留在 `v0.5.0` 文件夹内，但 `pyproject.toml`、FastAPI 版本、Docker 镜像标签和发布 ZIP 均使用 `0.6.0`。文件夹名是历史工作区名称，不代表软件版本。
 
 ## 升级版运行方式
 
@@ -152,11 +153,13 @@ Agent 只能调用 `lookup_alarm_code`、`search_equipment_knowledge` 和 `get_e
 
 ### 模型行为评测
 
-默认 mock 评测不联网、不消耗模型额度：
+默认 mock 评测不联网、不消耗模型额度，使用带允许故障、必须引用、安全预期和期望工具标签的 `data/model_behavior_cases.jsonl`：
 
 ```powershell
 python run_project.py --model-eval --model-eval-max-cases 10
 ```
+
+也可以通过 `--model-eval-cases` 指定其他 JSONL。OOD 拒答 Precision/Recall 和黄金片段证据覆盖仍由独立离线评测集计算，并作为本地规则基线指标写入模型汇总的 `baseline_*` 字段。
 
 真实在线评测必须显式添加 `--model-eval-online`：
 
@@ -165,9 +168,9 @@ python run_project.py --model-eval-online --model-eval-max-cases 1
 python run_project.py --model-eval-online --model-eval-max-cases 10
 ```
 
-逐例结果写入 `outputs/model_behavior_case_results.jsonl`，汇总写入 `outputs/model_behavior_summary.json`。字段包括请求 ID、system/user 消息、规则基线回答、引用、token、延迟、安全检查、相关文档覆盖、工具轨迹、工具成功率和参数正确率。
+在线评测逐例结果写入 `outputs/model_behavior_case_results.jsonl`，汇总写入 `outputs/model_behavior_summary.json`；最终离线 mock 10 例为避免覆盖在线记录，另存为 `outputs/mock_model_behavior_case_results.jsonl` 和 `outputs/mock_model_behavior_summary.json`。字段包括请求 ID、system/user 消息、规则基线回答、引用、token、延迟、安全检查、相关文档覆盖、工具轨迹、工具选择/参数正确率、解析结果和答案长度差。
 
-2026-12-31 使用有效新 Key 和 `glm-5.4` 完成 10 例真实请求：请求成功率、格式合规率、有效引用率和必须行为命中率均为 100%，平均延迟约 27.19 秒、P95 约 35.20 秒。当时自动禁止项清除率为 90%，唯一未通过项是“严禁继续运行”被旧关键词逻辑误判；该否定语境问题已由 `safety_text.py` 修正并补充回归测试。该结果只代表指定仿真案例、提示词和模型版本，不代表真实工厂安全认证。
+2026-12-31 使用有效新 Key 和 `glm-5.4` 完成 10 例真实请求：请求成功率、格式合规率、有效引用率和必须行为命中率均为 100%，平均延迟约 27.19 秒、P95 约 35.20 秒。当时自动禁止项清除率为 90%，唯一未通过项是“严禁继续运行”被旧关键词逻辑误判；该否定语境问题已由 `safety_text.py` 修正并补充回归测试。完成工具 trace 回灌、独立行为标签集和 API 响应模型补强后，又执行了 1 例最终在线冒烟，记录见 `outputs/online_smoke_final_summary.json` 与 `outputs/online_smoke_final_cases.jsonl`；该冒烟用于验证最终消息拼装和解析链路，不替代此前 10 例汇总。该结果只代表指定仿真案例、提示词和模型版本，不代表真实工厂安全认证。
 
 ### Docker
 
@@ -205,6 +208,13 @@ python run_project.py
 
 ```bash
 python -m pytest -q
+```
+
+默认测试不访问外网。真实模型冒烟测试使用 `online` marker 并默认跳过；只有显式设置 `RUN_ONLINE_TESTS=1` 且提供 `ZHIPU_API_KEY` 时才执行：
+
+```powershell
+$env:RUN_ONLINE_TESTS = "1"
+python -m pytest tests/test_online_smoke.py -m online -q
 ```
 
 启动本地 JSON API：
