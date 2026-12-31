@@ -1,7 +1,15 @@
 {
-  "status": "skipped",
+  "status": "failed",
   "provider": "zhipu",
-  "reason": "ZHIPU_API_KEY was not available as an environment variable. The key pasted in chat was not copied into project files, commands, logs, or the delivery archive.",
-  "run_command": "set ZHIPU_API_KEY=... && python run_project.py --model-eval-online --model-eval-max-cases 10",
-  "security_action": "Rotate the exposed API key in the Zhipu console before using online evaluation."
+  "model": "glm-4-flash",
+  "cases_attempted": 10,
+  "successful_requests": 0,
+  "observed_error": "HTTP 400 with empty response body",
+  "diagnosis": "The request reached the Zhipu endpoint, but the account/API configuration did not accept the request. Common model names were also tested and returned HTTP 400.",
+  "next_steps": [
+    "Check the Zhipu API console for active billing/quota and API permission status.",
+    "Copy the exact model identifier enabled for the account into ZHIPU_MODEL.",
+    "Run: python run_project.py --model-eval-online --model-eval-max-cases 1"
+  ],
+  "security_action": "The previously exposed API key should remain revoked and must never be committed to the repository."
 }

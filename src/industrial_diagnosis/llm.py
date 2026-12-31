@@ -74,7 +74,25 @@ class ZhipuChatClient:
                         latency_ms=(time.perf_counter() - started) * 1000,
                         usage=body.get("usage"),
                     )
-            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            except urllib.error.HTTPError as exc:
+                try:
+                    detail = exc.read().decode("utf-8", errors="replace")
+                    parsed = json.loads(detail)
+                    detail = json.dumps(parsed, ensure_ascii=False)
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                    detail = ""
+                last_error = _safe_error(f"HTTP {exc.code}: {detail}")
+                if attempt < self.max_retries and _retryable(exc):
+                    time.sleep(0.25 * (2**attempt))
+                    continue
+                return GenerationResult(
+                    text="",
+                    provider="zhipu",
+                    model=self.model,
+                    latency_ms=(time.perf_counter() - started) * 1000,
+                    error=last_error,
+                )
+            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
                 last_error = _safe_error(exc)
                 if attempt < self.max_retries and _retryable(exc):
                     time.sleep(0.25 * (2**attempt))
