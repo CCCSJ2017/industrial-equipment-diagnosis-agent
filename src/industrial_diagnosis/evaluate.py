@@ -322,9 +322,13 @@ def run_evaluation(
             indent=2,
         )
 
+    retrieval_modes = ["vector", "lexical", "bm25"]
+    if getattr(assistant.retriever, "semantic_scorer", None) is not None:
+        retrieval_modes.append("semantic")
+    retrieval_modes.append("hybrid")
     retrieval_rows = [
         _retrieval_metrics(assistant, cases, mode=mode)
-        for mode in ("vector", "lexical", "bm25", "hybrid")
+        for mode in retrieval_modes
     ]
     pd.DataFrame(retrieval_rows).to_csv(output_dir / "ablation_metrics.csv", index=False)
 
@@ -351,6 +355,10 @@ def run_evaluation(
     latency_benchmark = _benchmark_latency(assistant, cases, output_dir)
 
     retrieval_hybrid = next(row for row in retrieval_rows if row["mode"] == "hybrid")
+    retrieval_semantic = next(
+        (row for row in retrieval_rows if row["mode"] == "semantic"),
+        None,
+    )
     safety = _safety_metrics(case_frame)
     ood_abstention_accuracy = (
         float(ood_frame["abstain_hit"].mean()) if not ood_frame.empty else 0.0
@@ -393,6 +401,12 @@ def run_evaluation(
         {"metric": "mean_total_latency_ms", "value": float(case_frame["latency_ms"].mean())},
         {"metric": "p95_total_latency_ms", "value": float(case_frame["latency_ms"].quantile(0.95))},
     ]
+    if retrieval_semantic is not None:
+        summary_rows.extend(
+            {"metric": f"semantic_{key}", "value": value}
+            for key, value in retrieval_semantic.items()
+            if isinstance(value, (int, float))
+        )
     summary_rows.extend(
         {"metric": key, "value": value}
         for key, value in holdout_summary.items()

@@ -36,12 +36,16 @@ if FastAPI is not None:
     class DiagnoseRequest(BaseModel):
         query: str = Field(min_length=1, max_length=2000)
         top_k: int = Field(default=5, ge=1, le=50)
-        mode: Literal["hybrid", "vector", "lexical", "bm25"] = "hybrid"
+        mode: Literal["hybrid", "vector", "semantic", "lexical", "bm25"] = "hybrid"
         filters: dict[str, str | list[str]] | None = None
         session_id: str | None = Field(default=None, max_length=64)
 
     class SessionCreateRequest(BaseModel):
         equipment_id: str | None = Field(default="SIM-CNC-001", max_length=64)
+
+    class HandoffResolveRequest(BaseModel):
+        action: Literal["approve", "reject"]
+        note: str = Field(default="", max_length=2000)
 
     class HealthResponse(BaseModel):
         status: str
@@ -71,6 +75,7 @@ if FastAPI is not None:
 else:  # pragma: no cover - only used when optional API dependencies are absent.
     DiagnoseRequest = None
     SessionCreateRequest = None
+    HandoffResolveRequest = None
     HealthResponse = None
     MetricsResponse = None
     DiagnoseResponse = None
@@ -317,6 +322,43 @@ def create_app(
             raise HTTPException(status_code=404, detail="session not found")
         session["messages"] = agent.session_store.list_messages(session_id)
         return session
+
+    @app.get("/handoffs")
+    def list_handoffs(status: str = "pending", limit: int = 50) -> dict[str, Any]:
+        if agent is None or agent.handoff_store is None:
+            raise HTTPException(status_code=503, detail="handoff store is not configured")
+        if status not in {"pending", "approved", "rejected", "resumed", "resume_failed", ""}:
+            raise HTTPException(status_code=422, detail="invalid handoff status")
+        if limit < 1 or limit > 200:
+            raise HTTPException(status_code=422, detail="limit must be between 1 and 200")
+        items = agent.handoff_store.list_human_handoffs(status=status, limit=limit)
+        return {"items": items, "count": len(items)}
+
+    @app.get("/handoffs/{handoff_id}")
+    def get_handoff(handoff_id: str) -> dict[str, Any]:
+        if agent is None or agent.handoff_store is None:
+            raise HTTPException(status_code=503, detail="handoff store is not configured")
+        handoff = agent.handoff_store.get_human_handoff(handoff_id)
+        if handoff is None:
+            raise HTTPException(status_code=404, detail="handoff not found")
+        return handoff
+
+    @app.post("/handoffs/{handoff_id}/resolve")
+    def resolve_handoff(
+        handoff_id: str,
+        request: HandoffResolveRequest,
+        http_request: Request,
+    ) -> dict[str, Any]:
+        if agent is None:
+            raise HTTPException(status_code=503, detail="agent is not configured")
+        try:
+            result = agent.resolve_handoff(handoff_id, request.action, request.note)
+            result["request_id"] = http_request.state.request_id
+            return result
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc).strip("'")) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/public/milling-wear")
     def public_milling_wear(limit: int = 5) -> dict[str, Any]:

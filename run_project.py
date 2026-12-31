@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -20,6 +21,7 @@ from industrial_diagnosis.llm import MockChatClient, ZhipuChatClient
 from industrial_diagnosis.model_evaluation import evaluate_model_behavior
 from industrial_diagnosis.public_data import sync_milling_wear_records
 from industrial_diagnosis.tools import DiagnosticAgent, DiagnosticToolRegistry
+from industrial_diagnosis.tool_evaluation import evaluate_tool_calling
 from industrial_diagnosis.evaluate import run_evaluation
 from industrial_diagnosis.ingestion import build_knowledge_base
 from industrial_diagnosis.report import run_report
@@ -49,6 +51,10 @@ def main() -> None:
     parser.add_argument("--model-eval-max-cases", type=int, default=None, help="限制模型行为评测案例数")
     parser.add_argument("--model-eval-cases", default=None, help="自定义模型行为评测 JSONL 路径")
     parser.add_argument("--build-vectors", action="store_true", help="构建持久化向量索引（默认离线哈希向量）")
+    parser.add_argument("--vector-retrieval", action="store_true", help="把向量库语义检索接入 RAG 混合排序与评测")
+    parser.add_argument("--tool-calling-eval", action="store_true", help="运行离线工具调用契约评测")
+    parser.add_argument("--tool-calling-eval-online", action="store_true", help="使用真实在线模型运行 Tool Calling 评测")
+    parser.add_argument("--tool-calling-max-cases", type=int, default=None, help="限制 Tool Calling 评测案例数")
     parser.add_argument("--sync-public-data", action="store_true", help="将已打包的 NASA 公开铣削数据同步到业务库")
     args = parser.parse_args()
 
@@ -57,8 +63,14 @@ def main() -> None:
     output_dir = project_root / args.output
     knowledge_base = build_knowledge_base(data_dir, output_dir)
     config = AppConfig.from_env()
+    if args.tool_calling_eval_online:
+        args.function_calling = True
+    vector_retrieval_enabled = (
+        args.vector_retrieval or config.vector_retrieval_enabled
+    )
+
     llm_client = None
-    if args.llm or config.generation_enabled:
+    if args.llm or config.generation_enabled or args.tool_calling_eval_online:
         config.require_api_key()
         llm_client = ZhipuChatClient(
             api_key=config.zhipu_api_key,
@@ -92,28 +104,57 @@ def main() -> None:
         public_sync = sync_milling_wear_records(database, milling_csv)
 
     vector_index_info = None
-    if args.build_vectors:
+    vector_store = None
+    embedding_provider = None
+    if args.build_vectors or vector_retrieval_enabled:
         embedding_provider = build_embedding_provider(config)
-        vector_store = VectorStore(database_url, dimension=getattr(embedding_provider, "dimension", 256))
+        embedding_dimension = getattr(embedding_provider, "dimension", 256)
+        vector_store = VectorStore(database_url, dimension=embedding_dimension)
         texts = [chunk.text for chunk in knowledge_base.chunks]
-        vectors = embedding_provider.embed_texts(texts)
-        vector_index_info = vector_store.upsert_chunks(
-            [
-                {
-                    "chunk_id": chunk.chunk_id,
-                    "doc_id": chunk.doc_id,
-                    "metadata": {
-                        "title": chunk.title,
-                        "section": chunk.section,
-                        "version": getattr(chunk, "version", ""),
-                    },
-                }
-                for chunk in knowledge_base.chunks
-            ],
-            vectors,
-            "2026-12-31T00:00:00+00:00",
-        )
-        vector_store.close()
+        if args.build_vectors or vector_store.count(embedding_dimension) < len(texts):
+            vectors = embedding_provider.embed_texts(texts)
+            vector_index_info = vector_store.upsert_chunks(
+                [
+                    {
+                        "chunk_id": chunk.chunk_id,
+                        "doc_id": chunk.doc_id,
+                        "metadata": {
+                            "title": chunk.title,
+                            "section": chunk.section,
+                            "version": getattr(chunk, "version", ""),
+                        },
+                    }
+                    for chunk in knowledge_base.chunks
+                ],
+                vectors,
+                datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            )
+
+        if vector_retrieval_enabled:
+            chunk_index_by_id = {
+                chunk.chunk_id: index
+                for index, chunk in enumerate(knowledge_base.chunks)
+            }
+
+            def semantic_scorer(query: str, candidate_indices: list[int]) -> dict[int, float]:
+                query_vector = embedding_provider.embed_texts([query])[0]
+                hits = vector_store.search(
+                    query_vector,
+                    top_k=len(knowledge_base.chunks),
+                )
+                allowed = set(candidate_indices)
+                scores: dict[int, float] = {}
+                for hit in hits:
+                    index = chunk_index_by_id.get(hit["chunk_id"])
+                    if index is not None and index in allowed:
+                        scores[index] = float(hit["score"])
+                return scores
+
+            knowledge_base.retriever.semantic_scorer = semantic_scorer
+
+        if not vector_retrieval_enabled:
+            vector_store.close()
+            vector_store = None
     tools = DiagnosticToolRegistry(
         knowledge_base.retriever,
         knowledge_base.rules,
@@ -135,6 +176,7 @@ def main() -> None:
         audit_store=database,
         llm_client=llm_client,
         tool_planner=planner_mode,
+        handoff_store=database,
     )
     api_agent = agent if args.agent else None
 
@@ -202,6 +244,16 @@ def main() -> None:
             agent=agent,
             baseline_summary=evaluation.get("summary"),
         )
+    if args.tool_calling_eval or args.tool_calling_eval_online:
+        tool_cases_path = data_dir / "tool_calling_cases.jsonl"
+        evaluation["tool_calling"] = evaluate_tool_calling(
+            agent=agent,
+            cases_path=tool_cases_path,
+            output_dir=output_dir,
+            online=bool(args.tool_calling_eval_online),
+            max_cases=args.tool_calling_max_cases,
+        )
+
     if not (args.model_eval or args.model_eval_online):
         existing_model_summary = output_dir / "model_behavior_summary.json"
         if existing_model_summary.exists():

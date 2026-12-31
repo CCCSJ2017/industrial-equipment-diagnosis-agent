@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0
+
+- 将持久化向量检索接入 RAG 主链路：新增 `semantic` 检索模式、语义/词面/BM25 混合排序、元数据候选过滤和 `--vector-retrieval` / `VECTOR_RETRIEVAL_ENABLED` 开关；消融结果同时输出 `vector`、`semantic`、`lexical`、`bm25`、`hybrid`。
+- 新增 12 例 Tool Calling 评测集、`tool_evaluation.py` 评测器和 `--tool-calling-eval` / `--tool-calling-eval-online` CLI；统计必需工具覆盖、参数正确、执行成功、规划回退、延迟和 token。当前离线结果只代表确定性白名单编排，真实模型指标必须带 Key 在线运行。
+- 新增 `human_handoffs` 持久化人工接管表、`GET /handoffs`、`GET /handoffs/{id}`、`POST /handoffs/{id}/resolve`，支持工具失败/冲突/未知报警生成待审批任务，以及拒绝终止或批准后不带重复用户消息恢复执行。
+- 新增语义检索、失败恢复、审批 API 和 Tool Calling 评测测试；本地测试为 46 passed、1 skipped。
+
 ## 2.0.0
 
 - 将数据访问层升级为 SQLAlchemy，支持默认 SQLite 以及通过 `DATABASE_URL` 连接 PostgreSQL/MySQL。

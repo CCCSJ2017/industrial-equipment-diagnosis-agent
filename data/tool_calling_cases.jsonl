@@ -1,0 +1,12 @@
+{"case_id": "TC001", "query": "ALM-420 冷却压力异常，如何排查？", "expected_tools": ["lookup_alarm_code", "search_equipment_knowledge"], "expected_arguments": {"lookup_alarm_code": {"alarm_code": "ALM-420"}}}
+{"case_id": "TC002", "query": "ALM-510 自动换刀超时，机械手停在中间位置。", "expected_tools": ["lookup_alarm_code", "search_equipment_knowledge"], "expected_arguments": {"lookup_alarm_code": {"alarm_code": "ALM-510"}}}
+{"case_id": "TC003", "query": "主轴高速运行十分钟后温度快速上升并报警。", "expected_tools": ["search_equipment_knowledge"], "expected_arguments": {"search_equipment_knowledge": {"query_contains": "主轴"}}}
+{"case_id": "TC004", "query": "主轴加工时出现周期性振动，表面粗糙度变差。", "expected_tools": ["search_equipment_knowledge"]}
+{"case_id": "TC005", "query": "查询 SIM-CNC-001 当前设备状态。", "expected_tools": ["get_equipment_status"], "expected_arguments": {"get_equipment_status": {"equipment_id": "SIM-CNC-001"}}}
+{"case_id": "TC006", "query": "SIM-CNC-001 现在的运行状态和最近报警是什么？", "expected_tools": ["get_equipment_status"], "expected_arguments": {"get_equipment_status": {"equipment_id": "SIM-CNC-001"}}}
+{"case_id": "TC007", "query": "查询 SIM-CNC-001 最近的维修历史。", "expected_tools": ["query_maintenance_history"], "expected_arguments": {"query_maintenance_history": {"equipment_id": "SIM-CNC-001", "limit": 5}}}
+{"case_id": "TC008", "query": "查询 ALM-510 对应的维修工单记录。", "expected_tools": ["query_maintenance_history"], "expected_arguments": {"query_maintenance_history": {"equipment_id": "SIM-CNC-001", "alarm_code": "ALM-510"}}}
+{"case_id": "TC009", "query": "SIM-CNC-001 的保养记录和历史维修记录有哪些？", "expected_tools": ["query_maintenance_history"], "expected_arguments": {"query_maintenance_history": {"equipment_id": "SIM-CNC-001"}}}
+{"case_id": "TC010", "query": "ALM-310 润滑低压报警，导轨运动干涩。", "expected_tools": ["lookup_alarm_code", "search_equipment_knowledge"], "expected_arguments": {"lookup_alarm_code": {"alarm_code": "ALM-310"}}}
+{"case_id": "TC011", "query": "进给轴过载，工作台运动有爬行，可能有切屑干涉。", "expected_tools": ["search_equipment_knowledge"]}
+{"case_id": "TC012", "query": "ALM-101 主轴温度报警，冷却风扇声音异常。", "expected_tools": ["lookup_alarm_code", "search_equipment_knowledge"], "expected_arguments": {"lookup_alarm_code": {"alarm_code": "ALM-101"}}}

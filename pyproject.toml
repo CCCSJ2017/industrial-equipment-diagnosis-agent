@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "industrial-equipment-diagnosis-agent"
-version = "2.0.0"
+version = "2.1.0"
 description = "Industrial AI diagnosis agent with public milling data, SQLAlchemy/PostgreSQL/MySQL, Redis cache, pgvector, multi-turn sessions, MCP/LangChain tool adapters, FastAPI/Docker and reproducible evaluation"
 requires-python = ">=3.10"
 dependencies = [

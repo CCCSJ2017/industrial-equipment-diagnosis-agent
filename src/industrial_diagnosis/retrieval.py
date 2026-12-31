@@ -4,7 +4,7 @@ import math
 import re
 import unicodedata
 from collections import Counter
-from typing import Iterable
+from typing import Callable, Iterable
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -59,12 +59,17 @@ def _term_counter(text: str) -> Counter[str]:
 class HybridRetriever:
     """Character TF-IDF, weighted lexical, BM25, and hybrid retrieval."""
 
-    MODES = {"vector", "lexical", "bm25", "hybrid"}
+    MODES = {"vector", "semantic", "lexical", "bm25", "hybrid"}
 
-    def __init__(self, chunks: list[Chunk]) -> None:
+    def __init__(
+        self,
+        chunks: list[Chunk],
+        semantic_scorer: Callable[[str, list[int]], dict[int, float]] | None = None,
+    ) -> None:
         if not chunks:
             raise ValueError("Retriever requires at least one chunk")
         self.chunks = chunks
+        self.semantic_scorer = semantic_scorer
         self.corpus = [self._search_text(chunk) for chunk in chunks]
         self.vectorizer = TfidfVectorizer(
             analyzer="char",
@@ -198,6 +203,9 @@ class HybridRetriever:
         if not candidate_indices:
             return []
 
+        if mode == "semantic" and self.semantic_scorer is None:
+            raise ValueError("semantic vector index is not configured")
+
         query_vector = self.vectorizer.transform([expand_query(query)])
         vector_scores = (
             self.matrix[candidate_indices] @ query_vector.T
@@ -208,8 +216,14 @@ class HybridRetriever:
             dtype=float,
         )
         bm25_scores = self._normalise_scores(bm25_raw)
+        semantic_raw = np.zeros(len(candidate_indices), dtype=float)
+        if self.semantic_scorer is not None and mode in {"semantic", "hybrid"}:
+            score_by_index = self.semantic_scorer(query, candidate_indices) or {}
+            for local_index, chunk_index in enumerate(candidate_indices):
+                semantic_raw[local_index] = float(score_by_index.get(chunk_index, 0.0))
+        semantic_scores = self._normalise_scores(semantic_raw)
 
-        scored: list[tuple[int, float, float, float, float, tuple[str, ...]]] = []
+        scored: list[tuple[int, float, float, float, float, float, tuple[str, ...]]] = []
         for local_index, chunk_index in enumerate(candidate_indices):
             lexical_score, matched_terms = self._lexical_score(
                 query,
@@ -217,12 +231,25 @@ class HybridRetriever:
             )
             vector_score = float(vector_scores[local_index])
             bm25_score = float(bm25_scores[local_index])
+            semantic_score = float(semantic_scores[local_index])
             if mode == "vector":
                 score = vector_score
+            elif mode == "semantic":
+                score = semantic_score
             elif mode == "lexical":
                 score = lexical_score
             elif mode == "bm25":
                 score = bm25_score
+            elif self.semantic_scorer is not None:
+                # The local default embedding is a deterministic hashed lexical
+                # vector, so semantic rank is a minority signal until a real
+                # neural embedding provider is configured.
+                score = (
+                    0.15 * semantic_score
+                    + 0.4675 * vector_score
+                    + 0.17 * lexical_score
+                    + 0.2125 * bm25_score
+                )
             else:
                 score = (
                     0.55 * vector_score
@@ -236,6 +263,7 @@ class HybridRetriever:
                     vector_score,
                     lexical_score,
                     bm25_score,
+                    semantic_score,
                     matched_terms,
                 )
             )
@@ -244,7 +272,7 @@ class HybridRetriever:
         if not scored:
             return []
 
-        selected: list[tuple[int, float, float, float, float, tuple[str, ...]]] = []
+        selected: list[tuple[int, float, float, float, float, float, tuple[str, ...]]] = []
         per_doc: Counter[str] = Counter()
         for item in scored:
             doc_id = self.chunks[item[0]].doc_id
@@ -266,6 +294,7 @@ class HybridRetriever:
                 lexical_score=float(lexical_score),
                 matched_terms=matched_terms,
                 bm25_score=float(bm25_score),
+                semantic_score=float(semantic_score),
             )
             for (
                 index,
@@ -273,6 +302,7 @@ class HybridRetriever:
                 vector_score,
                 lexical_score,
                 bm25_score,
+                semantic_score,
                 matched_terms,
             ) in selected
         ]

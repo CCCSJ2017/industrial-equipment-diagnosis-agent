@@ -34,7 +34,7 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
                     "top_k": {"type": "integer", "minimum": 1, "maximum": 10, "default": 5},
                     "mode": {
                         "type": "string",
-                        "enum": ["hybrid", "tfidf", "bm25", "lexical"],
+                        "enum": ["hybrid", "vector", "semantic", "bm25", "lexical"],
                         "default": "hybrid",
                     },
                     "filters": {

@@ -108,6 +108,22 @@ tool_call_audit = Table(
     Column("created_at", String(40), nullable=False),
 )
 
+human_handoffs = Table(
+    "human_handoffs", metadata,
+    Column("handoff_id", String(64), primary_key=True),
+    Column("run_id", String(64), index=True),
+    Column("session_id", String(64), index=True),
+    Column("status", String(32), nullable=False, index=True),
+    Column("reason", String(128), nullable=False, index=True),
+    Column("query_text", Text, nullable=False),
+    Column("payload_json", Text, nullable=False, default="{}"),
+    Column("resolution_note", Text),
+    Column("resumed_run_id", String(64)),
+    Column("created_at", String(40), nullable=False),
+    Column("updated_at", String(40), nullable=False),
+    Column("resolved_at", String(40)),
+)
+
 public_records = Table(
     "public_records", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
@@ -490,6 +506,105 @@ class OperationDatabase:
                 "now": _now(),
             },
         )
+
+    def create_human_handoff(
+        self,
+        query: str,
+        reason: str,
+        run_id: str = "",
+        session_id: str | None = None,
+        payload: dict[str, Any] | None = None,
+    ) -> str:
+        handoff_id = uuid.uuid4().hex
+        now = _now()
+        self._execute(
+            """
+            INSERT INTO human_handoffs(
+                handoff_id, run_id, session_id, status, reason, query_text,
+                payload_json, created_at, updated_at
+            ) VALUES (:handoff_id, :run_id, :session_id, 'pending', :reason, :query,
+                      :payload, :now, :now)
+            """,
+            {
+                "handoff_id": handoff_id,
+                "run_id": run_id,
+                "session_id": session_id,
+                "reason": reason[:128],
+                "query": query[:4000],
+                "payload": json.dumps(payload or {}, ensure_ascii=False)[:20000],
+                "now": now,
+            },
+        )
+        return handoff_id
+
+    @staticmethod
+    def _decode_handoff(row: dict[str, Any]) -> dict[str, Any]:
+        decoded = dict(row)
+        for field in ("payload_json",):
+            try:
+                decoded["payload"] = json.loads(decoded.pop(field) or "{}")
+            except json.JSONDecodeError:
+                decoded["payload"] = {}
+        return decoded
+
+    def get_human_handoff(self, handoff_id: str) -> dict[str, Any] | None:
+        row = self._one(
+            "SELECT * FROM human_handoffs WHERE handoff_id=:handoff_id",
+            {"handoff_id": handoff_id},
+        )
+        return self._decode_handoff(row) if row else None
+
+    def list_human_handoffs(self, status: str = "", limit: int = 50) -> list[dict[str, Any]]:
+        limit = max(1, min(int(limit), 200))
+        if status:
+            rows = self._all(
+                """
+                SELECT * FROM human_handoffs
+                WHERE status=:status
+                ORDER BY created_at DESC
+                LIMIT :limit
+                """,
+                {"status": status[:32], "limit": limit},
+            )
+        else:
+            rows = self._all(
+                "SELECT * FROM human_handoffs ORDER BY created_at DESC LIMIT :limit",
+                {"limit": limit},
+            )
+        return [self._decode_handoff(row) for row in rows]
+
+    def resolve_human_handoff(
+        self,
+        handoff_id: str,
+        action: str,
+        note: str = "",
+        resumed_run_id: str = "",
+        status: str = "",
+    ) -> dict[str, Any] | None:
+        current = self.get_human_handoff(handoff_id)
+        if current is None:
+            return None
+        if current["status"] != "pending":
+            raise ValueError(f"handoff is already {current['status']}")
+        if action not in {"approve", "reject"}:
+            raise ValueError("action must be approve or reject")
+        resolved_status = status or ("approved" if action == "approve" else "rejected")
+        self._execute(
+            """
+            UPDATE human_handoffs
+            SET status=:status, resolution_note=:note, resumed_run_id=:resumed_run_id,
+                resolved_at=:now, updated_at=:now
+            WHERE handoff_id=:handoff_id AND status='pending'
+            """,
+            {
+                "handoff_id": handoff_id,
+                "status": resolved_status[:32],
+                "note": note[:2000],
+                "resumed_run_id": resumed_run_id[:64],
+                "now": _now(),
+            },
+        )
+        return self.get_human_handoff(handoff_id)
 
     def upsert_public_record(
         self,

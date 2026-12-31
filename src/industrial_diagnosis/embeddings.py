@@ -269,13 +269,23 @@ class VectorStore:
                     )
         return len(chunks)
 
+    def count(self, dimension: int | None = None) -> int:
+        sql = "SELECT COUNT(*) AS count FROM knowledge_vectors"
+        params: dict[str, Any] = {}
+        if dimension is not None:
+            sql += " WHERE dimension = :dimension"
+            params["dimension"] = dimension
+        with self.engine.connect() as conn:
+            row = conn.execute(text(sql), params).mappings().one()
+        return int(row["count"])
+
     def search(
         self,
         query_vector: list[float],
         top_k: int = 5,
         doc_ids: list[str] | None = None,
     ) -> list[dict[str, Any]]:
-        top_k = max(1, min(int(top_k), 20))
+        top_k = max(1, min(int(top_k), 1000))
         params: dict[str, Any] = {
             "limit": top_k,
             "dimension": len(query_vector),

@@ -29,6 +29,7 @@ class AppConfig:
     tool_planner: str = "deterministic"
     embedding_provider: str = "hash"
     vector_backend: str = "auto"
+    vector_retrieval_enabled: bool = False
     langchain_enabled: bool = False
     mcp_enabled: bool = False
     seed_demo_data: bool = True
@@ -57,6 +58,7 @@ class AppConfig:
             tool_planner=os.getenv("AGENT_TOOL_PLANNER", "deterministic").lower(),
             embedding_provider=os.getenv("EMBEDDING_PROVIDER", "hash").lower(),
             vector_backend=os.getenv("VECTOR_BACKEND", "auto").lower(),
+            vector_retrieval_enabled=_bool("VECTOR_RETRIEVAL_ENABLED", False),
             langchain_enabled=_bool("LANGCHAIN_ENABLED", False),
             mcp_enabled=_bool("MCP_ENABLED", False),
             seed_demo_data=_bool("SEED_DEMO_DATA", True),

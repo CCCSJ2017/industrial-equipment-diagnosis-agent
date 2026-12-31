@@ -1,0 +1,20 @@
+{
+  "evaluation_type": "offline_tool_contract",
+  "provider": "deterministic_local_policy",
+  "model": "deterministic_local_policy",
+  "cases": 12,
+  "expected_tool_coverage_rate": 1.0,
+  "argument_accuracy_rate": 1.0,
+  "tool_execution_success_rate": 1.0,
+  "invalid_argument_case_rate": 0.0,
+  "guarded_model_plan_rate": null,
+  "planner_fallback_rate": null,
+  "agent_status_accuracy": null,
+  "mean_latency_ms": 62.81480833664924,
+  "p95_latency_ms": 73.89827499864623,
+  "total_tokens": 0,
+  "prompt_tokens": 0,
+  "completion_tokens": 0,
+  "scope": "Expected tools are evaluated as required coverage because safety guardrails may add alarm lookup or knowledge search. Arguments are checked against successful executed calls. This does not grant write or physical-control permissions.",
+  "status": "completed"
+}

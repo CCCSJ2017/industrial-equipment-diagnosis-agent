@@ -57,6 +57,7 @@ class RetrievalResult:
     lexical_score: float
     matched_terms: tuple[str, ...]
     bm25_score: float = 0.0
+    semantic_score: float = 0.0
 
 
 @dataclass

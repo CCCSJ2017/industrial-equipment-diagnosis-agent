@@ -146,8 +146,8 @@ class DiagnosticToolRegistry:
             raise ValueError("query is required")
         top_k = min(max(int(arguments.get("top_k", 5)), 1), 10)
         mode = str(arguments.get("mode", "hybrid"))
-        if mode not in {"hybrid", "vector", "lexical", "bm25"}:
-            raise ValueError("mode must be hybrid, vector, lexical, or bm25")
+        if mode not in {"hybrid", "vector", "semantic", "lexical", "bm25"}:
+            raise ValueError("mode must be hybrid, vector, semantic, lexical, or bm25")
         filters = arguments.get("filters")
         if filters is not None and not isinstance(filters, dict):
             raise ValueError("filters must be an object")
@@ -242,12 +242,14 @@ class DiagnosticAgent:
         llm_client: Any | None = None,
         tool_planner: str = "deterministic",
         audit_store: Any | None = None,
+        handoff_store: Any | None = None,
     ) -> None:
         self.assistant = assistant
         self.tools = tools
         self.max_steps = max(1, min(int(max_steps), 5))
         self.session_store = session_store
         self.audit_store = audit_store or session_store
+        self.handoff_store = handoff_store or session_store
         self.llm_client = llm_client
         self.tool_planner = "function_calling" if tool_planner == "function_calling" else "deterministic"
         self.planner_type = (
@@ -269,7 +271,12 @@ class DiagnosticAgent:
             )
         )
         if any(term in query for term in ("状态", "当前", "运行", "继续")):
-            calls.append(("get_equipment_status", {}))
+            calls.append(
+                (
+                    "get_equipment_status",
+                    {"equipment_id": "SIM-CNC-001"},
+                )
+            )
         if any(term in query for term in ("工单", "维修记录", "保养记录", "历史维修", "维修历史")):
             history_arguments: dict[str, Any] = {
                 "equipment_id": "SIM-CNC-001",
@@ -402,6 +409,7 @@ class DiagnosticAgent:
             "accepted_count": len(accepted),
             "rejected": rejected,
             "guardrail_added_tools": guardrail_added,
+            "usage": getattr(response, "usage", {}) or {},
         }
 
     def create_session(self, equipment_id: str | None = None) -> dict[str, Any]:
@@ -416,6 +424,8 @@ class DiagnosticAgent:
         mode: str = "hybrid",
         session_id: str | None = None,
         history: list[dict[str, Any]] | None = None,
+        persist_user_message: bool = True,
+        recovery_handoff_id: str = "",
     ) -> dict[str, Any]:
         session_context: dict[str, Any] = {}
         loaded_history = list(history or [])
@@ -425,9 +435,11 @@ class DiagnosticAgent:
                 raise KeyError(f"unknown session_id: {session_id}")
             session_context = session.get("context", {})
             loaded_history = self.session_store.list_messages(session_id)
-            self.session_store.add_message(session_id, "user", query)
+            if persist_user_message:
+                self.session_store.add_message(session_id, "user", query)
 
         run_id = ""
+        handoff_id = ""
         if self.audit_store is not None and hasattr(self.audit_store, "start_agent_run"):
             run_id = self.audit_store.start_agent_run(query, session_id)
 
@@ -495,6 +507,30 @@ class DiagnosticAgent:
 
         generated = self.assistant.generate_from_result(base, trace)
 
+        if (
+            handoff_reasons
+            and self.handoff_store is not None
+            and hasattr(self.handoff_store, "create_human_handoff")
+        ):
+            primary_reason = handoff_reasons[0]
+            handoff_id = self.handoff_store.create_human_handoff(
+                query=query,
+                reason=primary_reason,
+                run_id=run_id,
+                session_id=session_id,
+                payload={
+                    "resolved_query": resolved_query,
+                    "handoff_reasons": handoff_reasons,
+                    "agent_status": agent_status,
+                    "trace": trace,
+                    "recovery_handoff_id": recovery_handoff_id,
+                    "note": (
+                        "Approval resumes read-only diagnosis/tool retry. "
+                        "It does not authorize physical equipment control."
+                    ),
+                },
+            )
+
         alarm_codes = sorted(set(re.findall(ALARM_CODE_PATTERN, resolved_query.upper())))
         status_tool = next(
             (item for item in trace if item["tool"] == "get_equipment_status" and item["ok"]),
@@ -523,6 +559,7 @@ class DiagnosticAgent:
                     "citation_count": len(base.get("citations", [])),
                     "tool_count": len(trace),
                     "planner_mode": planning_meta.get("mode"),
+                    "handoff_id": handoff_id,
                 },
             )
 
@@ -555,5 +592,71 @@ class DiagnosticAgent:
             "safety_fallback_active": safety_fallback_active,
             "needs_human_confirmation": bool(handoff_reasons),
             "handoff_reasons": handoff_reasons,
+            "handoff_id": handoff_id,
+            "recovery_handoff_id": recovery_handoff_id,
             "planner_type": planner_type,
         }
+
+    def resolve_handoff(
+        self,
+        handoff_id: str,
+        action: str,
+        note: str = "",
+    ) -> dict[str, Any]:
+        if self.handoff_store is None or not hasattr(
+            self.handoff_store, "get_human_handoff"
+        ):
+            raise RuntimeError("handoff store is not configured")
+        handoff = self.handoff_store.get_human_handoff(handoff_id)
+        if handoff is None:
+            raise KeyError(f"unknown handoff_id: {handoff_id}")
+        if handoff["status"] != "pending":
+            raise ValueError(f"handoff is already {handoff['status']}")
+
+        if action == "reject":
+            resolved = self.handoff_store.resolve_human_handoff(
+                handoff_id,
+                "reject",
+                note=note,
+                status="rejected",
+            )
+            return {"handoff": resolved, "recovery_result": None}
+        if action != "approve":
+            raise ValueError("action must be approve or reject")
+
+        payload = handoff.get("payload") or {}
+        query = payload.get("resolved_query") or handoff["query_text"]
+        session_id = handoff.get("session_id")
+        if session_id and self.session_store is not None and note:
+            self.session_store.add_message(
+                session_id,
+                "system",
+                f"人工确认后恢复诊断：{note}",
+                {"event": "handoff_approved", "handoff_id": handoff_id},
+            )
+
+        try:
+            recovery_result = self.run(
+                query,
+                session_id=session_id,
+                persist_user_message=False,
+                recovery_handoff_id=handoff_id,
+            )
+        except Exception as exc:
+            self.handoff_store.resolve_human_handoff(
+                handoff_id,
+                "approve",
+                note=f"{note}\nresume_failed: {type(exc).__name__}: {exc}"[:2000],
+                status="resume_failed",
+            )
+            raise
+
+        self.handoff_store.resolve_human_handoff(
+            handoff_id,
+            "approve",
+            note=note,
+            resumed_run_id=recovery_result.get("run_id", ""),
+            status="resumed",
+        )
+        resolved = self.handoff_store.get_human_handoff(handoff_id)
+        return {"handoff": resolved, "recovery_result": recovery_result}

@@ -1,6 +1,6 @@
 # 工业设备知识库与故障辅助诊断系统
 
-这是一个可运行的工业设备知识库与可解释故障辅助诊断项目，面向设备运维与工业 AI 应用实习展示。项目覆盖知识文档入库、中文文本分块、词面/混合检索与可选向量索引、报警码映射、规则推理、冲突检测、风险提示、证据引用、未知输入拒答、独立 holdout 评测、黄金证据评测、公开 AI4I 与 NASA Milling Wear 数据、可选智谱模型生成、SQLAlchemy/SQLite/PostgreSQL/MySQL、Redis 缓存、多轮会话、MCP/LangChain 适配、受约束 function calling、白名单工具编排、审计与失败降级、FastAPI/Docker Compose 交付和可复现模型行为评测。
+这是一个可运行的工业设备知识库与可解释故障辅助诊断项目，面向设备运维与工业 AI 应用实习展示。项目覆盖知识文档入库、中文文本分块、词面/混合检索与可选向量索引、报警码映射、规则推理、冲突检测、风险提示、证据引用、未知输入拒答、独立 holdout 评测、黄金证据评测、公开 AI4I 与 NASA Milling Wear 数据、可选智谱模型生成、SQLAlchemy/SQLite/PostgreSQL/MySQL、Redis 缓存、多轮会话、MCP/LangChain 适配、受约束 function calling、白名单工具编排、审计、失败恢复/人工审批续跑、FastAPI/Docker Compose 交付和可复现模型/Tool Calling 评测。
 
 项目中的设备资料、故障规则和评测案例均为**自建脱敏仿真数据**。它们用于展示完整的工业知识库和 RAG 应用方法，不代表任何真实工厂、品牌或机床型号的维修手册。
 
@@ -23,13 +23,14 @@
 - 提供 Redis 缓存适配；未配置 `REDIS_URL` 时使用进程内 TTL 缓存，保证离线测试和单机演示可运行
 - 接入 NASA Milling Wear 公开铣削实验数据，提供特征 CSV、ETL 同步、来源说明和 `/public/milling-wear` 接口；真实 VB 测量值与派生阈值标签分开标注
 - 支持跨请求会话持久化和“它/该报警/第二步”等短追问的确定性上下文补全，并在响应中返回查询改写记录
-- 提供持久化向量索引：PostgreSQL 可使用 pgvector，其他数据库使用可移植向量存储；默认离线哈希向量，也可配置在线 Embedding
+- 提供持久化向量索引并可接入 RAG 主检索：PostgreSQL 可使用 pgvector，其他数据库使用可移植向量存储；支持 `semantic` 与语义/词面/BM25 混合排序，默认离线哈希向量，也可配置在线 Embedding
 - 提供 LangChain `StructuredTool` 适配层和 MCP stdio Server；两条适配链路复用同一套白名单工具、参数校验、超时和错误处理
-- 提供可选的模型 function-calling 规划适配：模型只能生成已声明工具的调用请求，本地仍执行白名单、参数、超时、证据检索和报警安全护栏；失败自动回退确定性规划
-- 提供 FastAPI `/health`、`/diagnose`、`/agent/diagnose`、`/sessions`、`/sessions/{session_id}`、`/public/milling-wear`、`/metrics`，包含请求 ID、参数校验、统一错误结构和访问日志
+- 提供可选的模型 function-calling 规划适配和 12 例 Tool Calling 评测：模型只能生成已声明工具的调用请求，本地仍执行白名单、参数、超时、证据检索和报警安全护栏；失败自动回退确定性规划
+- 工具失败、报警冲突或未知报警会生成持久化人工接管任务；支持查询待审批任务、拒绝终止，或批准后恢复只读诊断/工具重试，不提供物理设备控制或危险写操作
+- 提供 FastAPI `/health`、`/diagnose`、`/agent/diagnose`、`/sessions`、`/sessions/{session_id}`、`/handoffs`、`/handoffs/{handoff_id}/resolve`、`/public/milling-wear`、`/metrics`，包含请求 ID、参数校验、统一错误结构和访问日志
 - 提供 `docker-compose.yml`，可一键启动 PostgreSQL/pgvector、Redis 和应用；MySQL 通过 `mysql` profile 可选启动
 - 统计 Recall@k、MRR、故障 Top-1/Top-3、黄金证据 Recall/Precision、安全提示 F1、OOD 拒答、模型格式/引用/行为指标、工具成功率和重复延迟
-- 比较向量检索、词面检索、BM25 和混合检索的消融结果
+- 在同一批评测集上比较字符向量、语义向量、词面检索、BM25 和混合检索的消融结果，并输出 Tool Calling 覆盖率、参数正确率、执行成功率、延迟和 token 汇总
 - 通过 holdout、OOD 和黄金证据标注评估未见表达、拒答和引用质量
 - 生成 Markdown 报告、CSV 指标和 PNG 图表
 - 提供命令行演示，可直接输入中文故障描述
@@ -102,7 +103,7 @@ industrial_equipment_diagnosis/
 
 ## 运行方式
 
-项目 2.0.0 包含可选智谱模型生成、SQLAlchemy 数据层、PostgreSQL/MySQL 连接支持、Redis 缓存、NASA 公开铣削数据、向量索引、多轮会话、MCP/LangChain 适配、受控 function calling、固定白名单工具编排、FastAPI、Docker Compose 和模型行为评测。密钥只从环境变量读取，不写入源码、README、测试产物、日志或压缩包。
+项目 2.1.0 包含可选智谱模型生成、SQLAlchemy 数据层、PostgreSQL/MySQL 连接支持、Redis 缓存、NASA 公开铣削数据、接入主链路的语义/混合向量检索、多轮会话、MCP/LangChain 适配、受控 function calling、Tool Calling 评测、人工审批恢复、固定白名单工具编排、FastAPI、Docker Compose 和模型行为评测。密钥只从环境变量读取，不写入源码、README、测试产物、日志或压缩包。
 
 ### 离线诊断
 
@@ -148,6 +149,9 @@ python run_project.py --serve --agent --host 127.0.0.1 --port 8000
 - `POST /agent/diagnose`：执行白名单工具编排并返回 `agent_trace`、`agent_status`、`needs_human_confirmation`、`query_rewrite` 和 `tool_planning`
 - `POST /sessions`：创建数据库持久化会话
 - `GET /sessions/{session_id}`：读取会话上下文和历史消息
+- `GET /handoffs?status=pending`：查询待人工确认/失败恢复任务
+- `GET /handoffs/{handoff_id}`：读取接管任务、失败工具轨迹和恢复状态
+- `POST /handoffs/{handoff_id}/resolve`：`reject` 终止，或 `approve` 后恢复只读诊断/工具重试
 - `GET /public/milling-wear`：读取 NASA 公开铣削数据的磨损统计和高磨损走刀记录
 - `GET /metrics`：返回运行时间、请求数、错误数、模型和 Agent 状态
 
@@ -176,6 +180,17 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/agent/diagnose" `
   -Body (@{ query = "第二步应该检查什么？"; session_id = $session.session_id } | ConvertTo-Json)
 ```
 
+工具失败或需要人工确认时，`/agent/diagnose` 会返回 `handoff_id`。审批后恢复：
+
+```powershell
+Invoke-RestMethod -Method Post `
+  -Uri "http://127.0.0.1:8000/handoffs/$handoffId/resolve" `
+  -ContentType "application/json" `
+  -Body '{"action":"approve","note":"已确认现场无安全风险，允许重试只读查询"}'
+```
+
+该审批只恢复诊断和只读工具重试，不下发停机、复位、参数修改或设备控制指令。
+
 Agent 只能调用 `lookup_alarm_code`、`search_equipment_knowledge`、`get_equipment_status` 和 `query_maintenance_history`。默认使用本地确定性规划器；设置 `AGENT_TOOL_PLANNER=function_calling` 或 CLI 参数 `--function-calling` 且启用在线模型后，模型可以生成符合 schema 的工具调用请求，但工具名、参数、SQL 只读查询、超时、报警冲突、证据检索和安全拒答仍由本地代码控制。非法工具请求会被拒绝，模型规划失败时回退确定性规划。它不是任意代码执行、可写数据库或无限制自主 Agent。
 
 数据库默认使用 SQLite，文件位于 `outputs/equipment_operations.db`，可用 `EQUIPMENT_DATABASE_PATH` 或完整 `DATABASE_URL` 覆盖：
@@ -187,11 +202,27 @@ $env:REDIS_URL = "redis://127.0.0.1:16379/0"
 
 MySQL 使用 `mysql+pymysql://用户:密码@主机:3306/库名`。未设置 `REDIS_URL` 时自动使用进程内 TTL 缓存。库内 `SIM-CNC-*` 设备、报警和工单是可复现演示/测试夹具；NASA 铣削记录来自公开 CSV；会话、Agent 运行和工具审计是系统运行时数据，不保存 API Key。
 
-同步 NASA 公开数据并构建离线向量索引：
+同步 NASA 公开数据、构建向量索引，并把语义检索接入评测主链路：
 
 ```powershell
-python run_project.py --sync-public-data --build-vectors
+python run_project.py --sync-public-data --vector-retrieval
 ```
+
+仅构建索引、不改变默认评测检索模式时使用 `--build-vectors`。配置 `EMBEDDING_PROVIDER=openai` 或兼容服务及对应环境变量后，语义向量会从离线哈希向量切换为在线 Embedding；没有 Key 时不得把哈希向量表述为神经语义模型。
+
+运行 Tool Calling 离线契约评测：
+
+```powershell
+python run_project.py --tool-calling-eval
+```
+
+配置可用 `ZHIPU_API_KEY` 后运行真实在线模型 Tool Calling 评测（会产生模型调用）：
+
+```powershell
+python run_project.py --tool-calling-eval-online --tool-calling-max-cases 12
+```
+
+结果写入 `outputs/tool_calling_summary.json`、`tool_calling_case_results.jsonl` 和 `tool_calling_report.md`。在线指标必须来自真实运行；无 Key 时仓库只提供可复现评测器、离线契约结果和模拟模型测试。
 
 ### MCP 与 LangChain
 
@@ -243,8 +274,8 @@ python run_project.py --model-eval-online --model-eval-max-cases 10
 ### Docker
 
 ```powershell
-docker build -t industrial-equipment-diagnosis:2.0.0 .
-docker run --rm -p 8000:8000 industrial-equipment-diagnosis:2.0.0
+docker build -t industrial-equipment-diagnosis:2.1.0 .
+docker run --rm -p 8000:8000 industrial-equipment-diagnosis:2.1.0
 ```
 
 需要模型生成和持久化 outputs 时：
@@ -256,7 +287,7 @@ docker run --rm -p 8000:8000 `
   -e LLM_ENABLED=1 `
   -e AGENT_TOOL_PLANNER=deterministic `
   -v "${PWD}/outputs:/app/outputs" `
-  industrial-equipment-diagnosis:2.0.0
+  industrial-equipment-diagnosis:2.1.0
 ```
 
 容器默认启动 `--agent`，但不会在未提供 Key 时强制启用 LLM；无 Key 时仍可运行确定性规则和工具接口。GitHub Actions 的 `docker-smoke` 任务会在标准 Linux Runner 上执行镜像构建、容器启动、健康检查、Agent 诊断和多轮会话冒烟。使用 PostgreSQL/Redis 的完整编排验证以 `docker compose config`、实际容器健康检查和接口冒烟记录为准。
@@ -279,7 +310,7 @@ python run_project.py
 python -m pytest -q
 ```
 
-2.0.0 本地离线测试为 `42 passed, 1 skipped`；跳过项是需要显式环境变量和真实 Key 的在线测试。测试覆盖 SQL 参数化查询、SQL 注入输入、工单历史、function schema、非法工具调用拒绝、规划失败回退、工具超时、会话持久化、多轮 HTTP API、缓存命中、向量检索、LangChain 工具适配、MCP Server 构造、Agent 审计和 NASA 公开数据同步。
+2.1.0 本地离线测试为 `46 passed, 1 skipped`；跳过项是需要显式环境变量和真实 Key 的在线测试。测试覆盖 SQL 参数化查询、SQL 注入输入、工单历史、function schema、非法工具调用拒绝、规划失败回退、工具超时、会话持久化、多轮 HTTP API、缓存命中、语义向量混合检索、人工接管/批准恢复 API、Tool Calling 评测器、LangChain 工具适配、MCP Server 构造、Agent 审计和 NASA 公开数据同步。
 
 默认测试不访问外网。真实模型冒烟测试使用 `online` marker 并默认跳过；只有显式设置 `RUN_ONLINE_TESTS=1` 且提供 `ZHIPU_API_KEY` 时才执行：
 
