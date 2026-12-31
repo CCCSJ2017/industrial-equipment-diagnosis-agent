@@ -1,14 +1,14 @@
 {
   "provider": "zhipu",
-  "model": "glm-4-flash",
-  "cases": 1,
-  "successful_requests": 0,
-  "success_rate": 0.0,
-  "format_compliance_rate": 0.0,
-  "citation_valid_rate": 0.0,
+  "model": "glm-5.4",
+  "cases": 10,
+  "successful_requests": 10,
+  "success_rate": 1.0,
+  "format_compliance_rate": 1.0,
+  "citation_valid_rate": 1.0,
   "required_behavior_rate": 1.0,
-  "forbidden_behavior_clear_rate": 1.0,
-  "mean_latency_ms": 9682.682299986482,
-  "p95_latency_ms": 9682.682299986482,
-  "status": "partial"
+  "forbidden_behavior_clear_rate": 0.9,
+  "mean_latency_ms": 27192.992030005553,
+  "p95_latency_ms": 35199.44794499897,
+  "status": "completed"
 }

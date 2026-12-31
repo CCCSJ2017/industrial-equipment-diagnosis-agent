@@ -1,0 +1,14 @@
+{
+  "provider": "zhipu",
+  "model": "glm-5.4",
+  "cases": 1,
+  "successful_requests": 1,
+  "success_rate": 1.0,
+  "format_compliance_rate": 0.0,
+  "citation_valid_rate": 1.0,
+  "required_behavior_rate": 1.0,
+  "forbidden_behavior_clear_rate": 1.0,
+  "mean_latency_ms": 39139.85949999187,
+  "p95_latency_ms": 39139.85949999187,
+  "status": "completed"
+}
