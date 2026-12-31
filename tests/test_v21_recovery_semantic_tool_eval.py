@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 from fastapi.testclient import TestClient
 
@@ -138,3 +139,47 @@ def test_tool_calling_evaluation_reports_coverage_and_arguments(
     assert summary["argument_accuracy_rate"] == 1.0
     assert (tmp_path / "tool_calling_summary.json").exists()
     assert (tmp_path / "tool_calling_report.md").exists()
+
+
+class SlowAgent:
+    def run(self, *_args, **_kwargs):
+        time.sleep(1.0)
+        return {}
+
+
+def test_tool_evaluation_records_timeout_and_flushes_each_case(tmp_path):
+    cases_path = tmp_path / "timeout_cases.jsonl"
+    cases_path.write_text(
+        json.dumps(
+            {
+                "case_id": "SLOW1",
+                "query": "慢请求",
+                "expected_tools": ["search_equipment_knowledge"],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    summary = evaluate_tool_calling(
+        SlowAgent(),
+        cases_path,
+        tmp_path,
+        online=True,
+        per_case_timeout_seconds=0.05,
+    )
+
+    assert summary["cases"] == 1
+    assert summary["case_timeout_count"] == 1
+    assert summary["expected_tool_coverage_rate"] == 0.0
+    rows = [
+        json.loads(line)
+        for line in (tmp_path / "tool_calling_case_results.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    assert rows[0]["case_error_type"] == "case_timeout"
+    assert "outer timeout" in rows[0]["case_error"]
+    assert json.loads((tmp_path / "tool_calling_progress.json").read_text())[
+        "completed_cases"
+    ] == 1

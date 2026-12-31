@@ -55,6 +55,8 @@ def main() -> None:
     parser.add_argument("--tool-calling-eval", action="store_true", help="运行离线工具调用契约评测")
     parser.add_argument("--tool-calling-eval-online", action="store_true", help="使用真实在线模型运行 Tool Calling 评测")
     parser.add_argument("--tool-calling-max-cases", type=int, default=None, help="限制 Tool Calling 评测案例数")
+    parser.add_argument("--tool-calling-cases", default=None, help="自定义 Tool Calling JSONL 案例路径")
+    parser.add_argument("--tool-calling-timeout", type=float, default=45.0, help="单例 Agent 评测外层超时秒数")
     parser.add_argument("--sync-public-data", action="store_true", help="将已打包的 NASA 公开铣削数据同步到业务库")
     args = parser.parse_args()
 
@@ -199,6 +201,30 @@ def main() -> None:
             print(result["answer"])
         return
 
+    run_tool_eval_only = (
+        (args.tool_calling_eval or args.tool_calling_eval_online)
+        and not (args.model_eval or args.model_eval_online)
+    )
+    if run_tool_eval_only:
+        if args.tool_calling_cases:
+            tool_cases_path = Path(args.tool_calling_cases)
+            if not tool_cases_path.is_absolute():
+                tool_cases_path = project_root / tool_cases_path
+        else:
+            tool_cases_path = data_dir / "tool_calling_cases.jsonl"
+        tool_summary = evaluate_tool_calling(
+            agent=agent,
+            cases_path=tool_cases_path,
+            output_dir=output_dir,
+            online=bool(args.tool_calling_eval_online),
+            max_cases=args.tool_calling_max_cases,
+            per_case_timeout_seconds=args.tool_calling_timeout,
+        )
+        if vector_store is not None:
+            vector_store.close()
+        print(json.dumps(tool_summary, ensure_ascii=False, indent=2))
+        return
+
     evaluation = run_evaluation(
         assistant=assistant,
         cases_path=data_dir / "evaluation_cases.jsonl",
@@ -245,13 +271,19 @@ def main() -> None:
             baseline_summary=evaluation.get("summary"),
         )
     if args.tool_calling_eval or args.tool_calling_eval_online:
-        tool_cases_path = data_dir / "tool_calling_cases.jsonl"
+        if args.tool_calling_cases:
+            tool_cases_path = Path(args.tool_calling_cases)
+            if not tool_cases_path.is_absolute():
+                tool_cases_path = project_root / tool_cases_path
+        else:
+            tool_cases_path = data_dir / "tool_calling_cases.jsonl"
         evaluation["tool_calling"] = evaluate_tool_calling(
             agent=agent,
             cases_path=tool_cases_path,
             output_dir=output_dir,
             online=bool(args.tool_calling_eval_online),
             max_cases=args.tool_calling_max_cases,
+            per_case_timeout_seconds=args.tool_calling_timeout,
         )
 
     if not (args.model_eval or args.model_eval_online):

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Tool Calling 评测器新增单例外层超时、逐例 JSONL flush、进度文件、规划错误/超时/Agent 异常字段，并汇总模型选择步数与护栏补齐次数。
+- CLI 新增 `--tool-calling-cases`、`--tool-calling-timeout`，并支持只运行 Tool Calling 评测的快速路径；在线规划请求限制 `max_tokens=1024`，避免慢生成长期占用评测。
+- `glm-4-flash` 完成 12 例受控在线 Tool Calling 评测：覆盖率、参数正确率、执行成功率均为 100%，无超时、异常或规划回退；该结果包含安全护栏补齐工具，不等同于完全自主多步 Agent。
+- 新增超时与逐例落盘测试，当前全量测试为 `47 passed, 1 skipped`。
+- 全面校正数据来源说明：明确自建仿真范围仅包括知识语料、文本评测和 SIM 业务夹具；NASA Milling Wear 为公开实验测量派生特征，AI4I 为公开合成基准；同步更新 README、DATA_CARD、PUBLIC_DATA_SOURCES 和报告生成器。
+
 ## 2.1.0
 
 - 将持久化向量检索接入 RAG 主链路：新增 `semantic` 检索模式、语义/词面/BM25 混合排序、元数据候选过滤和 `--vector-retrieval` / `VECTOR_RETRIEVAL_ENABLED` 开关；消融结果同时输出 `vector`、`semantic`、`lexical`、`bm25`、`hybrid`。

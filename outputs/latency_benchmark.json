@@ -2,8 +2,8 @@
   "queries": 10,
   "repeats_per_query": 5,
   "samples": 50,
-  "mean_ms": 10.411794000538066,
-  "median_ms": 10.252649983158335,
-  "p95_ms": 13.950589996238705,
+  "mean_ms": 6.097501998883672,
+  "median_ms": 5.346299993107095,
+  "p95_ms": 11.225319998629855,
   "scope": "local in-memory retrieval and rule diagnosis"
 }

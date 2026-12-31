@@ -2,7 +2,16 @@
 
 这是一个可运行的工业设备知识库与可解释故障辅助诊断项目，面向设备运维与工业 AI 应用实习展示。项目覆盖知识文档入库、中文文本分块、词面/混合检索与可选向量索引、报警码映射、规则推理、冲突检测、风险提示、证据引用、未知输入拒答、独立 holdout 评测、黄金证据评测、公开 AI4I 与 NASA Milling Wear 数据、可选智谱模型生成、SQLAlchemy/SQLite/PostgreSQL/MySQL、Redis 缓存、多轮会话、MCP/LangChain 适配、受约束 function calling、白名单工具编排、审计、失败恢复/人工审批续跑、FastAPI/Docker Compose 交付和可复现模型/Tool Calling 评测。
 
-项目中的设备资料、故障规则和评测案例均为**自建脱敏仿真数据**。它们用于展示完整的工业知识库和 RAG 应用方法，不代表任何真实工厂、品牌或机床型号的维修手册。
+项目数据按来源分开管理：
+
+| 数据类别 | 具体内容 | 来源与口径 |
+|---|---|---|
+| 工业知识语料与文本评测 | 设备文档、故障规则、报警映射、回归/Holdout/OOD/黄金证据/Tool Calling 案例 | **自建脱敏演示数据或人工标注回归数据**，用于展示知识库、RAG、规则推理和 Agent 评测链路，不代表任何真实工厂、品牌或机床型号的维修手册 |
+| NASA 铣削磨损数据 | `data/public/nasa_milling_wear_features.csv`，167 条走刀记录、VB 磨损测量和传感器统计特征 | NASA/UC Berkeley BEST Lab 公开铣削实验的**派生特征数据**；`VB` 为实验测量值，`VB >= 0.34 mm` 预警阈值是本项目自定义规则 |
+| AI4I 预测性维护基准 | `data/public/ai4i2020.csv`，10,000 行、14 列 | UCI 公开的 **AI4I 2020 合成预测性维护数据集**，用于传感器失败风险模型基准，不是真实工厂采集记录 |
+| 演示业务夹具与运行时数据 | `SIM-CNC-*`、`ALM-*`、`WO-SIM-*`、会话、审计、审批和数据库记录 | 可复现测试夹具或系统运行时生成数据；不代表真实 MES、PLC、SCADA、工单或用户流量 |
+
+因此，“仿真/自建数据”只适用于知识语料、文本案例和业务夹具；NASA 是公开实验测量的派生数据，AI4I 是公开合成基准。详见 [`DATA_CARD.md`](DATA_CARD.md) 和 [`PUBLIC_DATA_SOURCES.md`](PUBLIC_DATA_SOURCES.md)。
 
 ## 项目能力
 
@@ -216,13 +225,22 @@ python run_project.py --sync-public-data --vector-retrieval
 python run_project.py --tool-calling-eval
 ```
 
-配置可用 `ZHIPU_API_KEY` 后运行真实在线模型 Tool Calling 评测（会产生模型调用）：
+配置可用 `ZHIPU_API_KEY` 后运行真实在线模型 Tool Calling 评测（会产生模型调用）。评测器支持单例外层超时、逐例 JSONL flush、进度文件和错误原因记录；建议将在线结果写入独立目录，避免覆盖离线契约报告：
 
 ```powershell
-python run_project.py --tool-calling-eval-online --tool-calling-max-cases 12
+$env:ZHIPU_MODEL = "glm-4-flash"
+$env:LLM_TIMEOUT_SECONDS = "20"
+$env:LLM_MAX_RETRIES = "1"
+python run_project.py `
+  --tool-calling-eval-online `
+  --tool-calling-max-cases 12 `
+  --tool-calling-timeout 45 `
+  --output outputs/online-tool-calling-glm4flash
 ```
 
-结果写入 `outputs/tool_calling_summary.json`、`tool_calling_case_results.jsonl` 和 `tool_calling_report.md`。在线指标必须来自真实运行；无 Key 时仓库只提供可复现评测器、离线契约结果和模拟模型测试。
+结果写入对应输出目录的 `tool_calling_summary.json`、`tool_calling_case_results.jsonl`、`tool_calling_progress.json` 和 `tool_calling_report.md`。在线指标必须来自真实运行；无 Key 时仓库只提供可复现评测器、离线契约结果和模拟模型测试。
+
+`glm-4-flash` 的 12 例受控评测中，必需工具覆盖、参数正确和工具执行成功率均为 100%，无超时、无 Agent 异常、无规划回退；但模型每例自主选择 1 个起始工具步，11 个知识检索/报警查询工具由安全护栏补齐，因此该结果应表述为“受控单步 Function Calling + 护栏补检索”，不能表述为完全自主多步 Agent。
 
 ### MCP 与 LangChain
 
@@ -310,7 +328,7 @@ python run_project.py
 python -m pytest -q
 ```
 
-2.1.0 本地离线测试为 `46 passed, 1 skipped`；跳过项是需要显式环境变量和真实 Key 的在线测试。测试覆盖 SQL 参数化查询、SQL 注入输入、工单历史、function schema、非法工具调用拒绝、规划失败回退、工具超时、会话持久化、多轮 HTTP API、缓存命中、语义向量混合检索、人工接管/批准恢复 API、Tool Calling 评测器、LangChain 工具适配、MCP Server 构造、Agent 审计和 NASA 公开数据同步。
+2.1.0 发布时本地离线测试为 `46 passed, 1 skipped`；评测器超时与逐例落盘加固后，当前工作区全量测试为 `47 passed, 1 skipped`。跳过项是需要显式环境变量和真实 Key 的在线测试。测试覆盖 SQL 参数化查询、SQL 注入输入、工单历史、function schema、非法工具调用拒绝、规划失败回退、工具超时、会话持久化、多轮 HTTP API、缓存命中、语义向量混合检索、人工接管/批准恢复 API、Tool Calling 评测器、LangChain 工具适配、MCP Server 构造、Agent 审计和 NASA 公开数据同步。
 
 默认测试不访问外网。真实模型冒烟测试使用 `online` marker 并默认跳过；只有显式设置 `RUN_ONLINE_TESTS=1` 且提供 `ZHIPU_API_KEY` 时才执行：
 
@@ -407,19 +425,22 @@ Top-k证据片段
 - 平均响应时延、P50 和 P95 响应时延
 - 模型请求成功率、格式合规率、引用有效率、必须行为命中率、安全要求覆盖率和 token 用量
 - 白名单工具执行成功率、参数正确率、允许工具率和人工接管状态
-- 消融实验比较四种检索模式
+- 消融实验比较字符/向量、语义、词面、BM25 和混合检索模式
 
-## 公开传感器评测
+## 公开数据评测
 
-默认运行会读取 `data/public/ai4i2020.csv`，按 UID 顺序划分 70% 训练、15% 验证和 15% 测试。模型只使用温度、转速、扭矩、刀具磨损和产品类型，不使用故障模式列。输出包含 Logistic Regression 与 Random Forest 的 ROC-AUC、Average Precision、F1、Brier 分数和验证集调节后的阈值。
+默认运行包含两类公开数据：
+
+1. **AI4I 2020 合成预测性维护基准**：读取 `data/public/ai4i2020.csv`，按 UID 顺序划分 70% 训练、15% 验证和 15% 测试。模型只使用温度、转速、扭矩、刀具磨损和产品类型，不使用故障模式列。输出 Logistic Regression 与 Random Forest 的 ROC-AUC、Average Precision、F1、Brier 分数和验证集调节后的阈值。该数据由 UCI 标注为合成数据，不能表述为真实工厂采集结果。
+2. **NASA Milling Wear 铣削实验派生数据**：读取 `data/public/nasa_milling_wear_features.csv`，统计真实 VB 磨损测量、缺失值和项目自定义高磨损阈值标签；可通过 ETL 写入 `public_records` 并由 `/public/milling-wear` 查询。仓库未提交 NASA 原始高频波形，只保留可复现实验所需的统计特征。
 
 ## 重要限制
 
-- 知识库是自建仿真资料，不能用于真实机床维修决策
-- 故障规则是可解释的工程规则，不能替代经过验证的维修手册和安全规程
-- 文本知识库仍需现场设备数据复核。项目同时提供公开 AI4I 传感器失败风险评测，但该数据集本身是公开的合成预测性维护数据
+- 设备文档、故障规则、文本评测案例和 `SIM-CNC-*` 业务夹具是自建/人工构造的演示资料，不能用于真实机床维修决策
+- NASA Milling Wear 是公开铣削实验的派生特征数据，不是某台真实 CNC 的在线 MES/PLC 数据；AI4I 是公开合成基准，不是真实工厂采集数据
+- 故障规则是可解释的工程规则，不能替代经过验证的维修手册和安全规程；文本知识库仍需现场设备数据复核
 - 默认运行不调用外部大模型；只有显式 `--llm`、`--model-eval-online` 或 `LLM_ENABLED=1` 且提供有效 Key 时才发起在线请求
-- Agent 是固定白名单工具编排和审计轨迹，不是模型自主规划、任意代码执行或真实工业控制系统接入
+- Agent 使用固定白名单工具、参数校验、审计轨迹和安全护栏；在线评测中的模型主要负责受控起始工具选择，护栏可补齐报警查询或知识检索，尚不等同于完全自主多步规划、任意代码执行或真实工业控制系统接入
 - 自动安全检查只能识别少量明确短语和否定语境，不能替代人工安全审查；`manual_review_count` 表示需要结合上下文复核，不等于已确认危险建议
 - 本地延迟指标代表进程内检索与规则计算；在线模型延迟受网络、模型负载、推理 token 数和账户限流影响，不代表生产 SLA
 - Holdout 和黄金证据标注仍是人工构造的回归数据，需要设备工程师复核

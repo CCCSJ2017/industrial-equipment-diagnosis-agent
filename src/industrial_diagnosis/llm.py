@@ -34,6 +34,8 @@ class GenerationResult:
 
 
 class ZhipuChatClient:
+    provider = "zhipu"
+
     def __init__(
         self,
         api_key: str,
@@ -64,6 +66,9 @@ class ZhipuChatClient:
         if tools:
             request_payload["tools"] = tools
             request_payload["tool_choice"] = tool_choice or "auto"
+            # Planning responses only contain a short tool call/JSON plan.
+            # Bound generation to avoid a slow model response hanging the eval.
+            request_payload["max_tokens"] = 1024
         payload = json.dumps(request_payload, ensure_ascii=False).encode("utf-8")
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
