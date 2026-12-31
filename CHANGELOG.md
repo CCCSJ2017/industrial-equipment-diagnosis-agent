@@ -7,6 +7,7 @@
 - `glm-4-flash` 完成 12 例受控在线 Tool Calling 评测：覆盖率、参数正确率、执行成功率均为 100%，无超时、异常或规划回退；该结果包含安全护栏补齐工具，不等同于完全自主多步 Agent。
 - 新增超时与逐例落盘测试，当前全量测试为 `47 passed, 1 skipped`。
 - 全面校正数据来源说明：明确自建仿真范围仅包括知识语料、文本评测和 SIM 业务夹具；NASA Milling Wear 为公开实验测量派生特征，AI4I 为公开合成基准；同步更新 README、DATA_CARD、PUBLIC_DATA_SOURCES 和报告生成器。
+- 提交 `7c36b8f` 推送后，GitHub Actions run [`52939877898`](https://github.com/CCCSJ2017/industrial-equipment-diagnosis-agent/actions/runs/52939877898) 的 `pytest` 与 `docker-smoke` 均通过。
 
 ## 2.1.0
 
