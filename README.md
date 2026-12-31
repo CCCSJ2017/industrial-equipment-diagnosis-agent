@@ -95,7 +95,6 @@ industrial_equipment_diagnosis/
     └── figures/
 ```
 
-> **为什么目录还叫 `v0.5.0`：** 带 `.git` 提交历史、GitHub 远端和已推送版本的工作目录是 `industrial_equipment_diagnosis_v0.5.0`；最初解压的 `v0.6.0` 目录只是源码副本，没有 Git 历史。因此开发和提交保留在 `v0.5.0` 文件夹内，但 `pyproject.toml`、FastAPI 版本、Docker 镜像标签和发布 ZIP 均使用当前版本号。文件夹名是历史工作区名称，不代表软件版本。
 
 ## 升级版运行方式
 
