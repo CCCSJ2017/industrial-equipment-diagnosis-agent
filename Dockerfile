@@ -2,7 +2,8 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app/src
+    PYTHONPATH=/app/src \
+    TOOL_TIMEOUT_SECONDS=5
 
 WORKDIR /app
 COPY pyproject.toml requirements.txt ./
@@ -15,5 +16,6 @@ RUN pip install --no-cache-dir -r requirements.txt && \
 
 USER appuser
 EXPOSE 8000
+VOLUME ["/app/outputs"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
-CMD ["python", "run_project.py", "--serve", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "run_project.py", "--serve", "--agent", "--host", "0.0.0.0", "--port", "8000"]

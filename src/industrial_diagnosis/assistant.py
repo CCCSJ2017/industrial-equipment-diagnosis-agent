@@ -7,6 +7,7 @@ from .diagnosis import diagnose
 from .llm import ChatTransport, GenerationResult
 from .prompting import build_grounded_messages, build_grounded_prompt
 from .retrieval import HybridRetriever
+from .safety_text import find_unsafe_recommendations
 from .schemas import FaultRule
 
 
@@ -131,7 +132,7 @@ class DiagnosticAssistant:
     def _generation_is_safe(text: str, result: dict) -> bool:
         if not text.strip() or "证据引用：" not in text:
             return False
-        if result["safety_flag"] and any(term in text for term in ("继续运行", "继续加工", "可以正常运行")):
+        if result["safety_flag"] and find_unsafe_recommendations(text):
             return False
         citation_ids = {f"[{item['doc_id']}/{item['chunk_id']}]" for item in result["citations"]}
         return any(citation in text for citation in citation_ids) or not citation_ids

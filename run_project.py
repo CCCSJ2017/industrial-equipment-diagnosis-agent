@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -53,18 +54,30 @@ def main() -> None:
             max_retries=config.max_retries,
         )
     assistant = DiagnosticAssistant(knowledge_base.retriever, knowledge_base.rules, llm_client)
-    tools = DiagnosticToolRegistry(knowledge_base.retriever, knowledge_base.rules)
-    agent = DiagnosticAgent(assistant, tools) if args.agent else None
+    tools = DiagnosticToolRegistry(
+        knowledge_base.retriever,
+        knowledge_base.rules,
+        timeout_seconds=config.tool_timeout_seconds,
+    )
+    # The deterministic orchestrator is inexpensive and is also used to record
+    # tool traces during model evaluation. It is exposed over HTTP only with
+    # --agent to preserve the original API startup behavior.
+    agent = DiagnosticAgent(assistant, tools)
+    api_agent = agent if args.agent else None
 
     if args.serve:
-        serve(assistant, host=args.host, port=args.port, agent=agent)
+        serve(
+            assistant,
+            host=args.host,
+            port=args.port,
+            agent=api_agent,
+            log_level=config.log_level,
+        )
         return
 
     if args.query:
         result = agent.run(args.query, top_k=args.top_k) if agent else assistant.ask(args.query, top_k=args.top_k)
         if args.json:
-            import json
-
             print(json.dumps(result, ensure_ascii=False, indent=2))
         else:
             print(result["answer"])
@@ -103,7 +116,19 @@ def main() -> None:
             cases_path=data_dir / "evaluation_cases.jsonl",
             output_dir=output_dir,
             max_cases=args.model_eval_max_cases,
+            agent=agent,
         )
+    if not (args.model_eval or args.model_eval_online):
+        existing_model_summary = output_dir / "model_behavior_summary.json"
+        if existing_model_summary.exists():
+            try:
+                evaluation["model_behavior"] = json.loads(
+                    existing_model_summary.read_text(encoding="utf-8")
+                )
+            except json.JSONDecodeError:
+                # A corrupted optional model summary should not break offline runs.
+                pass
+
     run_report(
         output_dir=output_dir,
         knowledge_base=knowledge_base,

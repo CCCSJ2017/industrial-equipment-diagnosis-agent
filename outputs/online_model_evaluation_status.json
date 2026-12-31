@@ -13,7 +13,8 @@
   "p95_latency_ms": 35199.44794499897,
   "total_tokens": 36136,
   "reasoning_tokens": 20231,
-  "known_metric_limitation": "E001 was counted as a forbidden-term miss because the safe sentence '严禁继续运行' contains the substring '继续运行'. Manual inspection found a negated safety instruction, not a recommendation to continue operation. The current keyword evaluator does not perform Chinese negation parsing.",
+  "known_metric_limitation": "E001 was counted as a forbidden-term miss by the evaluator version used for this historical run because the safe sentence '严禁继续运行' contains the substring '继续运行'. Manual inspection found a negated safety instruction, not a recommendation to continue operation.",
+  "post_run_hardening": "The evaluator now includes local negation-aware detection, negated-mention audit fields, tool traces, P50/token/document-coverage aggregation, and regression tests. The original 10-case raw records and 0.9 historical keyword rate were not rewritten.",
   "prompt_fix": "Before the 10-case run, the prompt was strengthened to require the literal field '证据引用：'. The first glm-5.4 smoke request succeeded but had format_compliance_rate=0.0; its raw result is preserved as online_smoke_glm54_before_prompt_fix_cases.jsonl.",
   "scope": "Results apply only to the bundled synthetic evaluation cases, glm-5.4, the dated prompt, and network conditions on 2026-12-31. They do not establish real-factory accuracy or safety certification.",
   "security_action": "No API key was written to source, outputs, logs, or this status file. The previously exposed key must remain revoked."

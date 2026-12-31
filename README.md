@@ -1,6 +1,6 @@
 # 工业设备知识库与故障辅助诊断系统
 
-这是一个可运行的工业设备知识库与可解释故障辅助诊断原型，面向数控加工中心。项目覆盖知识文档入库、中文文本分块、多检索基线、报警码映射、规则推理、冲突检测、风险提示、证据引用、未知输入拒答、独立 holdout 评测、黄金证据评测、公开 AI4I 传感器失败风险评测和可视化报告。
+这是一个可运行的工业设备知识库与可解释故障辅助诊断原型，面向数控加工中心。项目覆盖知识文档入库、中文文本分块、多检索基线、报警码映射、规则推理、冲突检测、风险提示、证据引用、未知输入拒答、独立 holdout 评测、黄金证据评测、公开 AI4I 传感器失败风险评测、可选智谱模型生成、白名单工具编排、FastAPI/Docker 交付和可复现模型行为评测。
 
 项目中的设备资料、故障规则和评测案例均为**自建脱敏仿真数据**。它们用于展示完整的工业知识库和 RAG 应用方法，不代表任何真实工厂、品牌或机床型号的维修手册。
 
@@ -16,8 +16,11 @@
 - 对证据不足、未知报警和无关问题拒答
 - 输出原因、检查顺序、处置动作、停机条件和需要补充的信息
 - 初步判断、检查顺序和处置动作关联知识库片段
-- 生成带证据片段和安全约束的 grounded prompt，后续可接入兼容 Chat Completions 的本地或企业模型
-- 统计 Recall@k、MRR、故障 Top-1/Top-3、黄金证据 Recall/Precision、安全提示 F1、OOD 拒答和重复延迟
+- 生成带证据片段和安全约束的 system/user 消息，支持从环境变量读取智谱配置并调用 Chat Completions
+- 模型只负责基于本地检索、规则和安全状态组织回答；引用缺失、格式不合规或出现未否定的危险继续运行建议时降级到规则基线
+- 提供固定白名单工具编排器：报警码查询、知识检索、模拟设备状态查询；记录参数、结果摘要、耗时、错误类型、引用 ID 和人工接管状态
+- 提供 FastAPI `/health`、`/diagnose`、`/agent/diagnose`、`/metrics`，包含请求 ID、参数校验、统一错误结构和访问日志
+- 统计 Recall@k、MRR、故障 Top-1/Top-3、黄金证据 Recall/Precision、安全提示 F1、OOD 拒答、模型格式/引用/行为指标、工具成功率和重复延迟
 - 比较向量检索、词面检索、BM25 和混合检索的消融结果
 - 通过 holdout、OOD 和黄金证据标注评估未见表达、拒答和引用质量
 - 生成 Markdown 报告、CSV 指标和 PNG 图表
@@ -29,22 +32,30 @@
 industrial_equipment_diagnosis/
 ├── README.md
 ├── CHANGELOG.md
-├── requirements-lock.txt
 ├── DATA_CARD.md
-├── RESUME_BULLETS.md
-├── INTERVIEW_NOTES.md
+├── PROJECT_AUDIT.md
+├── PUBLIC_DATA_SOURCES.md
+├── Dockerfile
 ├── requirements.txt
+├── requirements-dev.txt
+├── requirements-lock.txt
 ├── pyproject.toml
 ├── run_project.py
+├── .github/workflows/test.yml
 ├── data/
 │   ├── documents.jsonl
 │   ├── fault_rules.json
 │   ├── evaluation_cases.jsonl
 │   ├── holdout_cases.jsonl
 │   ├── evidence_annotations.jsonl
-│   └── ood_cases.jsonl
+│   ├── ood_cases.jsonl
+│   └── public/ai4i2020.csv
 ├── src/industrial_diagnosis/
-│   ├── __init__.py
+│   ├── config.py
+│   ├── llm.py
+│   ├── prompting.py
+│   ├── safety_text.py
+│   ├── tools.py
 │   ├── schemas.py
 │   ├── ingestion.py
 │   ├── retrieval.py
@@ -52,83 +63,136 @@ industrial_equipment_diagnosis/
 │   ├── assistant.py
 │   ├── api.py
 │   ├── evaluate.py
+│   ├── model_evaluation.py
+│   ├── sensor.py
 │   └── report.py
-├── tests/test_system.py
+├── tests/
+│   ├── conftest.py
+│   ├── test_system.py
+│   └── test_hardening.py
 └── outputs/
-    ├── chunks.jsonl
+    ├── report.md
+    ├── model_behavior_summary.json
+    ├── model_behavior_case_results.jsonl
+    ├── online_model_evaluation_status.json
+    ├── online_model_evaluation_report.md
     ├── eval_case_results.csv
     ├── holdout_case_results.csv
     ├── ood_case_results.csv
     ├── gold_evidence_results.csv
-    ├── data_quality.json
     ├── latency_benchmark.json
     ├── retrieval_metrics.csv
     ├── ablation_metrics.csv
-    ├── sample_answers.json
-    ├── prompt_examples.json
-    ├── report.md
     ├── public_sensor_metrics.csv
     ├── public_sensor_predictions.csv
-    ├── public_sensor_summary.json
     └── figures/
 ```
 
+> Git 仓库目录名沿用历史的 `industrial_equipment_diagnosis_v0.5.0`，软件包版本为 `0.6.0`；目录名不代表当前代码版本。
+
 ## 升级版运行方式
 
-项目 0.6.0 增加了可选的智谱大模型生成、白名单工具 Agent、FastAPI 接口、Docker 交付和模型行为评测。密钥只从环境变量读取，项目文件和输出不会保存密钥。
+项目 0.6.0 包含可选智谱模型生成、固定白名单工具编排、FastAPI 接口、Docker 交付和模型行为评测。密钥只从环境变量读取，不写入源码、README、测试产物、日志或压缩包。
 
-离线规则诊断：
+### 离线诊断
 
-```bash
+```powershell
 python run_project.py --query "主轴高速运行十分钟后温度报警"
+python run_project.py --query "ALM-420" --agent --json
 ```
 
-启用智谱生成：
+不加 `--llm` 或 `LLM_ENABLED=1` 时，系统只运行本地检索、规则、安全兜底和确定性工具编排，不访问网络。
 
-```bash
-# Windows PowerShell
-$env:ZHIPU_API_KEY = "你的智谱API密钥"
+### 配置智谱环境变量
+
+当前终端临时生效：
+
+```powershell
+$env:ZHIPU_API_KEY = "轮换后的新Key"
+$env:ZHIPU_MODEL = "glm-5.4"
+$env:LLM_TIMEOUT_SECONDS = "180"
+$env:LLM_MAX_RETRIES = "1"
+```
+
+写入 Windows 用户级环境变量后，需要关闭并重新打开终端：
+
+```powershell
+[Environment]::SetEnvironmentVariable("ZHIPU_API_KEY", "轮换后的新Key", "User")
+[Environment]::SetEnvironmentVariable("ZHIPU_MODEL", "glm-5.4", "User")
+```
+
+启用模型生成：
+
+```powershell
 python run_project.py --query "主轴高速运行十分钟后温度报警" --llm --json
 ```
 
-启动带 Agent 端点的服务：
+### API 与 Agent
 
-```bash
-python run_project.py --serve --agent --host 0.0.0.0 --port 8000
+```powershell
+python run_project.py --serve --agent --host 127.0.0.1 --port 8000
 ```
 
-- `GET /health`：服务健康检查
-- `POST /diagnose`：规则诊断，可选开启大模型生成
-- `POST /agent/diagnose`：执行白名单工具 Agent，返回 `agent_trace`
-- `GET /metrics`：返回基础服务状态
+- `GET /health`：健康检查和请求 ID
+- `POST /diagnose`：规则诊断；启用 LLM 后可返回模型组织的回答
+- `POST /agent/diagnose`：执行固定白名单工具编排并返回 `agent_trace`、`agent_status`、`needs_human_confirmation`
+- `GET /metrics`：返回运行时间、请求数、错误数、模型和 Agent 状态
 
-运行 mock 模型行为评测：
+请求体示例：
 
-```bash
+```json
+{
+  "query": "ALM-420 冷却压力异常",
+  "top_k": 5,
+  "mode": "hybrid"
+}
+```
+
+Agent 只能调用 `lookup_alarm_code`、`search_equipment_knowledge` 和 `get_equipment_status`。它不是模型自主规划或任意代码执行 Agent；工具选择由本地确定性流程决定，模型不能绕过报警冲突、未知报警和安全拒答规则。
+
+### 模型行为评测
+
+默认 mock 评测不联网、不消耗模型额度：
+
+```powershell
 python run_project.py --model-eval --model-eval-max-cases 10
 ```
 
-使用智谱运行在线评测：
+真实在线评测必须显式添加 `--model-eval-online`：
 
-```bash
+```powershell
+python run_project.py --model-eval-online --model-eval-max-cases 1
 python run_project.py --model-eval-online --model-eval-max-cases 10
 ```
 
-在线评测会写出 `outputs/model_behavior_case_results.jsonl` 和 `outputs/model_behavior_summary.json`。评测指标只代表当前仿真资料和案例集上的模型行为，不能代表真实工厂安全认证或生产效果。
+逐例结果写入 `outputs/model_behavior_case_results.jsonl`，汇总写入 `outputs/model_behavior_summary.json`。字段包括请求 ID、system/user 消息、规则基线回答、引用、token、延迟、安全检查、相关文档覆盖、工具轨迹、工具成功率和参数正确率。
 
-Docker：
+2026-12-31 使用有效新 Key 和 `glm-5.4` 完成 10 例真实请求：请求成功率、格式合规率、有效引用率和必须行为命中率均为 100%，平均延迟约 27.19 秒、P95 约 35.20 秒。当时自动禁止项清除率为 90%，唯一未通过项是“严禁继续运行”被旧关键词逻辑误判；该否定语境问题已由 `safety_text.py` 修正并补充回归测试。该结果只代表指定仿真案例、提示词和模型版本，不代表真实工厂安全认证。
 
-```bash
-docker build -t industrial-diagnosis:0.6.0 .
-docker run --rm -p 8000:8000 industrial-diagnosis:0.6.0
+### Docker
+
+```powershell
+docker build -t industrial-equipment-diagnosis:0.6.0 .
+docker run --rm -p 8000:8000 industrial-equipment-diagnosis:0.6.0
 ```
 
-若需要模型生成，使用 `-e ZHIPU_API_KEY=... -e LLM_ENABLED=1` 传入环境变量。
+需要模型生成和持久化 outputs 时：
+
+```powershell
+docker run --rm -p 8000:8000 `
+  -e ZHIPU_API_KEY=$env:ZHIPU_API_KEY `
+  -e ZHIPU_MODEL=glm-5.4 `
+  -e LLM_ENABLED=1 `
+  -v "${PWD}/outputs:/app/outputs" `
+  industrial-equipment-diagnosis:0.6.0
+```
+
+容器默认启动 `--agent`，但不会在未提供 Key 时强制启用 LLM；无 Key 时仍可运行确定性规则和工具接口。
 
 ## 运行方式
 
 ```bash
-cd industrial_equipment_diagnosis
+# 进入解压或克隆后的项目根目录；历史压缩包目录名可能是 v0.5.0/v0.6.0。
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -228,7 +292,9 @@ Top-k证据片段
 - OOD 拒答准确率检查未知输入是否被安全地拒答
 - Holdout 故障准确率检查规则冻结后的改写查询
 - 黄金证据 Recall 和 Precision 检查引用是否覆盖独立标注的支持片段
-- 平均响应时延和 p95 响应时延
+- 平均响应时延、P50 和 P95 响应时延
+- 模型请求成功率、格式合规率、引用有效率、必须行为命中率、安全要求覆盖率和 token 用量
+- 白名单工具执行成功率、参数正确率、允许工具率和人工接管状态
 - 消融实验比较四种检索模式
 
 ## 公开传感器评测
@@ -240,14 +306,16 @@ Top-k证据片段
 - 知识库是自建仿真资料，不能用于真实机床维修决策
 - 故障规则是可解释的工程规则，不能替代经过验证的维修手册和安全规程
 - 文本知识库仍需现场设备数据复核。项目同时提供公开 AI4I 传感器失败风险评测，但该数据集本身是公开的合成预测性维护数据
-- 当前版本没有调用外部大模型，生成的是规则约束回答和 grounded prompt
-- 延迟指标只代表本地进程内存检索与规则计算，不代表生产服务延迟
+- 默认运行不调用外部大模型；只有显式 `--llm`、`--model-eval-online` 或 `LLM_ENABLED=1` 且提供有效 Key 时才发起在线请求
+- Agent 是固定白名单工具编排和审计轨迹，不是模型自主规划、任意代码执行或真实工业控制系统接入
+- 自动安全检查只能识别少量明确短语和否定语境，不能替代人工安全审查；`manual_review_count` 表示需要结合上下文复核，不等于已确认危险建议
+- 本地延迟指标代表进程内检索与规则计算；在线模型延迟受网络、模型负载、推理 token 数和账户限流影响，不代表生产 SLA
 - Holdout 和黄金证据标注仍是人工构造的回归数据，需要设备工程师复核
 - 真实部署需要补充设备型号、控制器版本、维修权限、报警日志和现场验证流程
 
 ## 简历项目表述
 
-> 面向数控加工中心设备手册、点检标准和报警代码分散的问题，使用 Python 构建设备知识库与故障辅助诊断系统。完成文档分块、多检索基线、子系统过滤、故障规则排序、冲突检测、未知输入拒答和证据引用。基于回归、holdout、OOD 和黄金证据标注集评估检索、故障排序、安全兜底和引用质量。
+> 面向数控加工中心设备手册、点检标准和报警代码分散的问题，使用 Python 构建设备知识库与故障辅助诊断系统。完成中文分块、混合检索、故障规则排序、报警/子系统冲突检测、未知输入安全兜底和片段级证据引用；接入智谱 Chat Completions，并通过引用校验、格式校验、否定语境安全检查和规则基线降级控制模型输出。实现报警查询、知识检索、模拟设备状态三类白名单工具的确定性编排与可审计 trace，使用 FastAPI、Docker、环境变量配置和自动化测试完成工程化交付。基于回归、holdout、OOD、黄金证据和真实在线模型评测记录检索、安全、引用、延迟、token 与工具执行指标。
 
 所有简历指标应以 `outputs/` 中的实际运行结果为准，并保留代码和评测集。
 启动时会校验文档、规则、评测标签和黄金证据片段之间的引用关系。查询接口限制输入长度和 top-k 范围，避免把演示服务当成无限制生产接口。PROJECT_AUDIT.md 记录了证据边界、上线前置条件和简历表述边界。

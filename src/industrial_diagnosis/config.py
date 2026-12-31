@@ -11,6 +11,7 @@ class AppConfig:
     zhipu_model: str = "glm-4-flash"
     request_timeout_seconds: float = 30.0
     max_retries: int = 2
+    tool_timeout_seconds: float = 5.0
     generation_enabled: bool = False
     log_level: str = "INFO"
 
@@ -24,6 +25,7 @@ class AppConfig:
             zhipu_model=os.getenv("ZHIPU_MODEL", "glm-4-flash"),
             request_timeout_seconds=float(os.getenv("LLM_TIMEOUT_SECONDS", "30")),
             max_retries=int(os.getenv("LLM_MAX_RETRIES", "2")),
+            tool_timeout_seconds=float(os.getenv("TOOL_TIMEOUT_SECONDS", "5")),
             generation_enabled=os.getenv("LLM_ENABLED", "0").lower()
             in {"1", "true", "yes", "on"},
             log_level=os.getenv("LOG_LEVEL", "INFO").upper(),

@@ -13,6 +13,12 @@ import pandas as pd
 from .schemas import KnowledgeBase
 
 
+def _optional_percent(value: Any) -> str:
+    if value is None:
+        return "不适用"
+    return f"{float(value) * 100:.1f}%"
+
+
 def _ensure_figures(output_dir: Path) -> Path:
     figures = output_dir / "figures"
     figures.mkdir(parents=True, exist_ok=True)
@@ -164,7 +170,16 @@ def _write_report(output_dir: Path, knowledge_base: KnowledgeBase, evaluation: d
         f"| 模型行为请求成功率 | {model_behavior.get('success_rate', 0.0) * 100:.1f}% |",
         f"| 模型输出格式合规率 | {model_behavior.get('format_compliance_rate', 0.0) * 100:.1f}% |",
         f"| 模型有效引用率 | {model_behavior.get('citation_valid_rate', 0.0) * 100:.1f}% |",
+        f"| 必须行为命中率 | {model_behavior.get('required_behavior_rate', 0.0) * 100:.1f}% |",
+        f"| 自动禁止项清除率 | {model_behavior.get('forbidden_behavior_clear_rate', 0.0) * 100:.1f}% |",
+        f"| 安全要求覆盖率 | {_optional_percent(model_behavior.get('safety_requirement_rate'))} |",
+        f"| 相关文档证据覆盖率 | {_optional_percent(model_behavior.get('relevant_doc_coverage_rate'))} |",
+        f"| 工具执行成功率 | {_optional_percent(model_behavior.get('tool_execution_success_rate'))} |",
+        f"| 工具参数正确率 | {_optional_percent(model_behavior.get('tool_parameter_valid_rate'))} |",
+        f"| 模型行为评测 P50 | {model_behavior.get('p50_latency_ms', 0.0):.2f} ms |",
         f"| 模型行为评测 P95 | {model_behavior.get('p95_latency_ms', 0.0):.2f} ms |",
+        f"| 模型 Token 总量 | {model_behavior.get('total_tokens', 0)} |",
+        f"| 自动安全复核标记数 | {model_behavior.get('manual_review_count', 0)} |",
         "",
         f"当前评测集上，{best_mode_text} 的文档 Recall@5 和 MRR@5 组合最高。并列结果保留为并列，不把平局写成唯一优势。",
         "",
@@ -173,6 +188,8 @@ def _write_report(output_dir: Path, knowledge_base: KnowledgeBase, evaluation: d
         f"回归集包含规则信号原词的案例比例为 {data_quality.get('regression', {}).get('exact_signal_overlap_rate', 0.0) * 100:.1f}%。Holdout 集该比例为 {data_quality.get('holdout', {}).get('exact_signal_overlap_rate', 0.0) * 100:.1f}%。回归指标用于防止代码回归，Holdout 指标更接近未见表达，但两者仍是自建数据。",
         "",
         "黄金证据指标来自独立的片段标注文件，检验召回的引用是否覆盖人工指定的支持片段。它仍然属于人工回归标注，不等同于真实专家现场审查。",
+        "",
+        "模型行为评测中的安全短语检查只覆盖少量明确表达，并会识别“严禁继续运行”等否定语境；被标记为人工复核的样本不能直接等同于危险建议。工具轨迹来自固定白名单编排器，不是模型自主 function calling。",
         "",
         "## 方法说明",
         "",
@@ -209,6 +226,9 @@ def _write_report(output_dir: Path, knowledge_base: KnowledgeBase, evaluation: d
         "- public_sensor_metrics.csv AI4I 传感器失败风险模型指标",
         "- public_sensor_predictions.csv AI4I 测试集预测",
         "- public_sensor_summary.json AI4I 汇总结果",
+        "- model_behavior_summary.json 模型行为评测汇总",
+        "- model_behavior_case_results.jsonl 逐例模型回答、引用、用量和工具轨迹",
+        "- online_model_evaluation_report.md 真实在线评测专项报告（如已运行）",
     ]
     (output_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 

@@ -8,14 +8,18 @@
 - Added FastAPI endpoints for health, diagnosis, Agent diagnosis, and service metrics.
 - Added Docker packaging and model behavior evaluation with mock and optional online modes.
 - Added request success, format compliance, citation validity, safety behavior, and latency outputs.
+- Added P50 latency, token usage, relevant-document coverage, safety coverage, abstention, tool trace, tool success/parameter rates, request IDs, and baseline-answer comparison fields.
+- Added negation-aware safety phrase detection so instructions such as “严禁继续运行” are not counted as affirmative unsafe recommendations.
+- Added per-tool timeout, structured error types, result summaries, deterministic planner metadata, and human-confirmation/safety-guidance agent states.
+- Added FastAPI request IDs, validation/unified error responses, access/error logging, and expanded `/metrics`.
+- Added automated tests for safety negation, tool timeout/errors, Agent handoff, FastAPI behavior, model evaluation aggregation, and upstream API error handling.
+- Restored GitHub Actions CI and clarified Docker environment-variable and outputs-volume usage.
 
 ## 0.5.0
 
 - Added public UCI AI4I 2020 sensor-failure risk evaluation with chronological splits.
 - Expanded evidence retrieval pool before claim-level citation selection.
 - Added public data provenance and benchmark outputs.
-
-# Changelog
 
 ## 0.2.0
 
