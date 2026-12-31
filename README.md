@@ -89,11 +89,9 @@ industrial_equipment_diagnosis/
     └── figures/
 ```
 
-> **为什么目录还叫 `v0.5.0`：** 带 `.git` 提交历史、GitHub 远端和已推送版本的工作目录是 `industrial_equipment_diagnosis_v0.5.0`；最初解压的 `v0.6.0` 目录只是源码副本，没有 Git 历史。因此开发和提交保留在 `v0.5.0` 文件夹内，但 `pyproject.toml`、FastAPI 版本、Docker 镜像标签和发布 ZIP 均使用 `0.6.0`。文件夹名是历史工作区名称，不代表软件版本。
-
 ## 升级版运行方式
 
-项目 0.6.0 包含可选智谱模型生成、固定白名单工具编排、FastAPI 接口、Docker 交付和模型行为评测。密钥只从环境变量读取，不写入源码、README、测试产物、日志或压缩包。
+项目 1.0.0 包含可选智谱模型生成、固定白名单工具编排、FastAPI 接口、Docker 交付和模型行为评测。密钥只从环境变量读取，不写入源码、README、测试产物、日志或压缩包。
 
 ### 离线诊断
 
@@ -179,8 +177,8 @@ python run_project.py --model-eval-online --model-eval-max-cases 10
 ### Docker
 
 ```powershell
-docker build -t industrial-equipment-diagnosis:0.6.0 .
-docker run --rm -p 8000:8000 industrial-equipment-diagnosis:0.6.0
+docker build -t industrial-equipment-diagnosis:1.0.0 .
+docker run --rm -p 8000:8000 industrial-equipment-diagnosis:1.0.0
 ```
 
 需要模型生成和持久化 outputs 时：
@@ -191,7 +189,7 @@ docker run --rm -p 8000:8000 `
   -e ZHIPU_MODEL=glm-5.4 `
   -e LLM_ENABLED=1 `
   -v "${PWD}/outputs:/app/outputs" `
-  industrial-equipment-diagnosis:0.6.0
+  industrial-equipment-diagnosis:1.0.0
 ```
 
 容器默认启动 `--agent`，但不会在未提供 Key 时强制启用 LLM；无 Key 时仍可运行确定性规则和工具接口。GitHub Actions 的 `docker-smoke` 任务会在标准 Linux Runner 上实际执行镜像构建、容器启动、`/health` 轮询和 `/agent/diagnose` POST 冒烟。
@@ -199,7 +197,7 @@ docker run --rm -p 8000:8000 `
 ## 运行方式
 
 ```bash
-# 进入解压或克隆后的项目根目录；历史压缩包目录名可能是 v0.5.0/v0.6.0。
+# 进入解压或克隆后的项目根目录。
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt

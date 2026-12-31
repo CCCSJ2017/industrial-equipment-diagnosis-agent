@@ -152,7 +152,7 @@ def create_app(
 
     configure_logging(log_level)
 
-    app = FastAPI(title="Industrial Equipment Diagnosis Agent", version="0.6.0")
+    app = FastAPI(title="Industrial Equipment Diagnosis Agent", version="1.0.0")
     started_at = time.time()
     request_count = 0
     error_count = 0

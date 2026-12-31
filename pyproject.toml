@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "industrial-equipment-diagnosis-agent"
-version = "0.6.0"
+version = "1.0.0"
 description = "Deterministic industrial fault diagnosis with grounded LLM generation, allow-listed tools, FastAPI and reproducible evaluation"
 requires-python = ">=3.10"
 dependencies = [
