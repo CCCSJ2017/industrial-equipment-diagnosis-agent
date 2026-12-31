@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -11,10 +12,13 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from industrial_diagnosis.assistant import DiagnosticAssistant
 from industrial_diagnosis.api import serve
+from industrial_diagnosis.cache import build_cache
 from industrial_diagnosis.config import AppConfig
 from industrial_diagnosis.database import OperationDatabase
+from industrial_diagnosis.embeddings import VectorStore, build_embedding_provider
 from industrial_diagnosis.llm import MockChatClient, ZhipuChatClient
 from industrial_diagnosis.model_evaluation import evaluate_model_behavior
+from industrial_diagnosis.public_data import sync_milling_wear_records
 from industrial_diagnosis.tools import DiagnosticAgent, DiagnosticToolRegistry
 from industrial_diagnosis.evaluate import run_evaluation
 from industrial_diagnosis.ingestion import build_knowledge_base
@@ -44,6 +48,8 @@ def main() -> None:
     parser.add_argument("--model-eval-online", action="store_true", help="使用智谱 API 运行模型行为评测")
     parser.add_argument("--model-eval-max-cases", type=int, default=None, help="限制模型行为评测案例数")
     parser.add_argument("--model-eval-cases", default=None, help="自定义模型行为评测 JSONL 路径")
+    parser.add_argument("--build-vectors", action="store_true", help="构建持久化向量索引（默认离线哈希向量）")
+    parser.add_argument("--sync-public-data", action="store_true", help="将已打包的 NASA 公开铣削数据同步到业务库")
     args = parser.parse_args()
 
     project_root = Path(__file__).resolve().parent
@@ -69,7 +75,45 @@ def main() -> None:
         database_path = project_root / configured_db_path
     else:
         database_path = configured_db_path
-    database = OperationDatabase(database_path, rules=knowledge_base.rules)
+    database_url = config.database_url
+    if not database_url:
+        database_url = f"sqlite:///{database_path.as_posix()}"
+    database = OperationDatabase(
+        database_path,
+        rules=knowledge_base.rules,
+        database_url=database_url,
+        seed_demo=config.seed_demo_data,
+    )
+    cache = build_cache(config.redis_url, config.cache_ttl_seconds)
+    public_sync = None
+    milling_csv = data_dir / "public" / "nasa_milling_wear_features.csv"
+    sync_enabled = args.sync_public_data or os.getenv("SYNC_PUBLIC_DATA", "0").lower() in {"1", "true", "yes"}
+    if sync_enabled and milling_csv.exists():
+        public_sync = sync_milling_wear_records(database, milling_csv)
+
+    vector_index_info = None
+    if args.build_vectors:
+        embedding_provider = build_embedding_provider(config)
+        vector_store = VectorStore(database_url, dimension=getattr(embedding_provider, "dimension", 256))
+        texts = [chunk.text for chunk in knowledge_base.chunks]
+        vectors = embedding_provider.embed_texts(texts)
+        vector_index_info = vector_store.upsert_chunks(
+            [
+                {
+                    "chunk_id": chunk.chunk_id,
+                    "doc_id": chunk.doc_id,
+                    "metadata": {
+                        "title": chunk.title,
+                        "section": chunk.section,
+                        "version": getattr(chunk, "version", ""),
+                    },
+                }
+                for chunk in knowledge_base.chunks
+            ],
+            vectors,
+            "2026-12-31T00:00:00+00:00",
+        )
+        vector_store.close()
     tools = DiagnosticToolRegistry(
         knowledge_base.retriever,
         knowledge_base.rules,
@@ -88,6 +132,7 @@ def main() -> None:
         assistant,
         tools,
         session_store=database,
+        audit_store=database,
         llm_client=llm_client,
         tool_planner=planner_mode,
     )
@@ -100,6 +145,7 @@ def main() -> None:
             port=args.port,
             agent=api_agent,
             log_level=config.log_level,
+            cache=cache,
         )
         return
 

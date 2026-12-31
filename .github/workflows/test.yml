@@ -8,6 +8,29 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: diagnosis
+          POSTGRES_PASSWORD: diagnosis_dev_password
+          POSTGRES_DB: diagnosis
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U diagnosis -d diagnosis"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,6 +51,37 @@ jobs:
 
       - name: Verify CLI help
         run: python run_project.py --help
+
+      - name: Verify PostgreSQL, pgvector and Redis adapters
+        env:
+          DATABASE_URL: postgresql+psycopg2://diagnosis:diagnosis_dev_password@localhost:5432/diagnosis
+          REDIS_URL: redis://localhost:6379/0
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          from industrial_diagnosis.cache import build_cache
+          from industrial_diagnosis.database import OperationDatabase
+          from industrial_diagnosis.embeddings import DeterministicHashEmbeddings, VectorStore
+          from industrial_diagnosis.public_data import sync_milling_wear_records
+
+          db = OperationDatabase(database_url=__import__('os').environ['DATABASE_URL'])
+          assert db.dialect == 'postgresql'
+          summary = sync_milling_wear_records(db, 'data/public/nasa_milling_wear_features.csv')
+          assert summary['records'] == 167
+          cache = build_cache(__import__('os').environ['REDIS_URL'])
+          cache.set_json('ci-smoke', {'ok': True})
+          assert cache.get_json('ci-smoke') == {'ok': True}
+          provider = DeterministicHashEmbeddings(128)
+          store = VectorStore(__import__('os').environ['DATABASE_URL'], dimension=128)
+          vectors = provider.embed_texts(['主轴温度高', '换刀机械手卡滞'])
+          store.upsert_chunks([
+              {'chunk_id': 'CI-1', 'doc_id': 'D1', 'metadata': {}},
+              {'chunk_id': 'CI-2', 'doc_id': 'D2', 'metadata': {}},
+          ], vectors, '2026-12-31T00:00:00+00:00')
+          results = store.search(provider.embed_texts(['机械手'])[0], top_k=1)
+          assert results
+          store.close(); cache.close(); db.close()
+          print('postgres/pgvector/redis smoke passed')
+          PY
 
   docker-smoke:
     runs-on: ubuntu-latest

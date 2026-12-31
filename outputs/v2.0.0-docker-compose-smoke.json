@@ -1,0 +1,122 @@
+{
+  "generated_at": "2026-12-31T15:28:12",
+  "compose": [
+    {
+      "Service": "app",
+      "State": "running",
+      "Status": "Up 12 seconds (healthy)"
+    },
+    {
+      "Service": "mysql",
+      "State": "running",
+      "Status": "Up 4 minutes (healthy)"
+    },
+    {
+      "Service": "postgres",
+      "State": "running",
+      "Status": "Up 13 minutes (healthy)"
+    },
+    {
+      "Service": "redis",
+      "State": "running",
+      "Status": "Up 13 minutes (healthy)"
+    }
+  ],
+  "health": {
+    "status": "ok",
+    "service": "industrial-diagnosis",
+    "request_id": "768bfa76905043fe8b33c7f4104a574f"
+  },
+  "public_first": {
+    "dataset": "NASA Milling Wear",
+    "record_count": 167,
+    "measured_vb_count": 146,
+    "missing_vb_count": 21,
+    "derived_alert_count": 63,
+    "wear_threshold_mm": 0.34,
+    "max_vb_wear_mm": 1.53,
+    "mean_vb_wear_mm": 0.3376027397260274,
+    "top_wear_runs": [
+      {
+        "record_id": "NASA-MILL-C13-R15",
+        "case": 13,
+        "run": 15,
+        "vb_wear_mm": 1.53,
+        "depth_of_cut_mm": 0.75,
+        "feed_mm_rev": 0.25
+      },
+      {
+        "record_id": "NASA-MILL-C13-R14",
+        "case": 13,
+        "run": 14,
+        "vb_wear_mm": 1.3,
+        "depth_of_cut_mm": 0.75,
+        "feed_mm_rev": 0.25
+      },
+      {
+        "record_id": "NASA-MILL-C14-R10",
+        "case": 14,
+        "run": 10,
+        "vb_wear_mm": 1.14,
+        "depth_of_cut_mm": 0.75,
+        "feed_mm_rev": 0.5
+      }
+    ],
+    "source_url": "https://catalog.data.gov/dataset/milling-wear",
+    "cache_hit": false
+  },
+  "public_second": {
+    "dataset": "NASA Milling Wear",
+    "record_count": 167,
+    "measured_vb_count": 146,
+    "missing_vb_count": 21,
+    "derived_alert_count": 63,
+    "wear_threshold_mm": 0.34,
+    "max_vb_wear_mm": 1.53,
+    "mean_vb_wear_mm": 0.3376027397260274,
+    "top_wear_runs": [
+      {
+        "record_id": "NASA-MILL-C13-R15",
+        "case": 13,
+        "run": 15,
+        "vb_wear_mm": 1.53,
+        "depth_of_cut_mm": 0.75,
+        "feed_mm_rev": 0.25
+      },
+      {
+        "record_id": "NASA-MILL-C13-R14",
+        "case": 13,
+        "run": 14,
+        "vb_wear_mm": 1.3,
+        "depth_of_cut_mm": 0.75,
+        "feed_mm_rev": 0.25
+      },
+      {
+        "record_id": "NASA-MILL-C14-R10",
+        "case": 14,
+        "run": 10,
+        "vb_wear_mm": 1.14,
+        "depth_of_cut_mm": 0.75,
+        "feed_mm_rev": 0.5
+      }
+    ],
+    "source_url": "https://catalog.data.gov/dataset/milling-wear",
+    "cache_hit": true
+  },
+  "agent_status": "completed",
+  "agent_tools": [
+    "lookup_alarm_code",
+    "search_equipment_knowledge"
+  ],
+  "metrics": {
+    "service": "industrial-diagnosis",
+    "version": "2.0.0",
+    "uptime_seconds": 7.899,
+    "request_count": 6,
+    "error_count": 0,
+    "llm_enabled": false,
+    "agent_enabled": true,
+    "planner_type": "deterministic_allowlist",
+    "cache_backend": "redis"
+  }
+}

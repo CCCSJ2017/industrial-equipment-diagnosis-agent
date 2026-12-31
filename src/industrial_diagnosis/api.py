@@ -5,10 +5,12 @@ import logging
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any, Literal
 
 from . import __version__
 from .assistant import DiagnosticAssistant
+from .public_data import milling_wear_summary
 from .tools import DiagnosticAgent
 
 try:
@@ -55,6 +57,7 @@ if FastAPI is not None:
         llm_enabled: bool
         agent_enabled: bool
         planner_type: str
+        cache_backend: str
 
     class DiagnoseResponse(BaseModel):
         # The diagnosis payload intentionally contains many optional evaluation
@@ -152,6 +155,7 @@ def create_app(
     assistant: DiagnosticAssistant,
     agent: DiagnosticAgent | None = None,
     log_level: str = "INFO",
+    cache: Any | None = None,
 ):
     if FastAPI is None:
         raise RuntimeError("FastAPI and uvicorn are required for the web API")
@@ -314,6 +318,25 @@ def create_app(
         session["messages"] = agent.session_store.list_messages(session_id)
         return session
 
+    @app.get("/public/milling-wear")
+    def public_milling_wear(limit: int = 5) -> dict[str, Any]:
+        if limit < 1 or limit > 20:
+            raise HTTPException(status_code=422, detail="limit must be between 1 and 20")
+        cache_key = f"public:milling-wear:{limit}"
+        if cache is not None:
+            cached = cache.get_json(cache_key)
+            if cached is not None:
+                cached["cache_hit"] = True
+                return cached
+        csv_path = Path(__file__).resolve().parents[2] / "data" / "public" / "nasa_milling_wear_features.csv"
+        if not csv_path.exists():
+            raise HTTPException(status_code=404, detail="public milling dataset is not packaged")
+        result = milling_wear_summary(csv_path, limit=limit)
+        result["cache_hit"] = False
+        if cache is not None:
+            cache.set_json(cache_key, result)
+        return result
+
     @app.get("/metrics", response_model=MetricsResponse)
     def metrics() -> dict[str, Any]:
         return {
@@ -325,6 +348,7 @@ def create_app(
             "llm_enabled": assistant.llm_client is not None,
             "agent_enabled": agent is not None,
             "planner_type": agent.planner_type if agent is not None else "none",
+            "cache_backend": getattr(cache, "backend", "none") if cache is not None else "none",
         }
 
     return app
@@ -336,6 +360,7 @@ def serve(
     port: int = 8000,
     agent: DiagnosticAgent | None = None,
     log_level: str = "INFO",
+    cache: Any | None = None,
 ) -> None:
     configure_logging(log_level)
     try:
@@ -357,7 +382,7 @@ def serve(
         return
 
     uvicorn.run(
-        create_app(assistant, agent, log_level=log_level),
+        create_app(assistant, agent, log_level=log_level, cache=cache),
         host=host,
         port=port,
         log_level=log_level.lower(),

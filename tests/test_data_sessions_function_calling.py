@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from industrial_diagnosis.api import create_app
 from industrial_diagnosis.database import OperationDatabase
@@ -53,9 +54,8 @@ def test_sqlite_status_history_and_parameterized_query(
     injection = "SIM-CNC-001' OR '1'='1"
     injected = operation_db.get_equipment_status(injection)
     assert injected["known"] is False
-    equipment_count = operation_db.connection.execute(
-        "SELECT COUNT(*) FROM equipment"
-    ).fetchone()[0]
+    with operation_db.engine.connect() as conn:
+        equipment_count = conn.execute(text("SELECT COUNT(*) FROM equipment")).scalar_one()
     assert equipment_count == 1
 
 

@@ -5,6 +5,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app/src \
     TOOL_TIMEOUT_SECONDS=5 \
     EQUIPMENT_DATABASE_PATH=/app/outputs/equipment_operations.db \
+    DATABASE_URL="" \
+    REDIS_URL="" \
+    SYNC_PUBLIC_DATA=0 \
     AGENT_TOOL_PLANNER=deterministic
 
 WORKDIR /app

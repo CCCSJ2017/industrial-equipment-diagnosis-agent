@@ -241,11 +241,13 @@ class DiagnosticAgent:
         session_store: OperationDatabase | None = None,
         llm_client: Any | None = None,
         tool_planner: str = "deterministic",
+        audit_store: Any | None = None,
     ) -> None:
         self.assistant = assistant
         self.tools = tools
         self.max_steps = max(1, min(int(max_steps), 5))
         self.session_store = session_store
+        self.audit_store = audit_store or session_store
         self.llm_client = llm_client
         self.tool_planner = "function_calling" if tool_planner == "function_calling" else "deterministic"
         self.planner_type = (
@@ -425,6 +427,10 @@ class DiagnosticAgent:
             loaded_history = self.session_store.list_messages(session_id)
             self.session_store.add_message(session_id, "user", query)
 
+        run_id = ""
+        if self.audit_store is not None and hasattr(self.audit_store, "start_agent_run"):
+            run_id = self.audit_store.start_agent_run(query, session_id)
+
         resolved_query, rewrite_meta = resolve_contextual_query(
             query, loaded_history, session_context
         )
@@ -463,6 +469,8 @@ class DiagnosticAgent:
                     "error": result.error,
                 }
             )
+            if run_id and hasattr(self.audit_store, "record_tool_audit"):
+                self.audit_store.record_tool_audit(run_id, index, trace[-1])
 
         handoff_reasons: list[str] = []
         if base.get("conflict_flag"):
@@ -525,7 +533,16 @@ class DiagnosticAgent:
             if planning_meta.get("mode") == "deterministic_fallback"
             else "deterministic_allowlist"
         )
+        if run_id and hasattr(self.audit_store, "finish_agent_run"):
+            self.audit_store.finish_agent_run(
+                run_id,
+                "needs_human" if handoff_reasons else agent_status,
+                final_status=agent_status,
+                error_type="tool_failure" if any(not item["ok"] for item in trace) else "",
+                result={"agent_status": agent_status, "tool_count": len(trace)},
+            )
         return {
+            "run_id": run_id,
             **base,
             "original_query": query,
             "query_rewrite": rewrite_meta,
