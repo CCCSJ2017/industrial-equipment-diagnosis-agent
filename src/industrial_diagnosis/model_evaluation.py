@@ -232,6 +232,10 @@ def evaluate_model_behavior(
                 "prompt": messages[-1]["content"] if messages else "",
                 "agent_trace": trace,
                 "agent_status": base.get("agent_status", "not_enabled"),
+                "planner_type": base.get("planner_type", "not_enabled"),
+                "tool_planning_mode": (base.get("tool_planning") or {}).get(
+                    "mode", "not_enabled"
+                ),
                 "tool_call_count": len(trace),
                 "tool_success_rate": (
                     sum(tool_successes) / len(tool_successes)
@@ -337,7 +341,9 @@ def evaluate_model_behavior(
         "reasoning_tokens": _token_sum(rows, "reasoning_tokens"),
         "evaluation_scope": (
             "Self-built simulation cases; deterministic local retrieval/rules; "
-            "allow-listed tool orchestration, not autonomous function calling."
+            "default allow-listed tool orchestration, not autonomous function calling. "
+            "Guarded model-generated tool-call parsing and fallback are covered by "
+            "offline contract tests, not by this deterministic baseline score."
         ),
         "status": (
             "completed"

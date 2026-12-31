@@ -12,6 +12,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from industrial_diagnosis.assistant import DiagnosticAssistant
 from industrial_diagnosis.api import serve
 from industrial_diagnosis.config import AppConfig
+from industrial_diagnosis.database import OperationDatabase
 from industrial_diagnosis.llm import MockChatClient, ZhipuChatClient
 from industrial_diagnosis.model_evaluation import evaluate_model_behavior
 from industrial_diagnosis.tools import DiagnosticAgent, DiagnosticToolRegistry
@@ -33,6 +34,12 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8000, help="API 监听端口")
     parser.add_argument("--llm", action="store_true", help="启用智谱大模型生成")
     parser.add_argument("--agent", action="store_true", help="启用受控工具 Agent API")
+    parser.add_argument(
+        "--function-calling",
+        action="store_true",
+        help="在线模式下允许模型生成受白名单约束的工具调用请求；失败自动回退确定性规划",
+    )
+    parser.add_argument("--session-id", default=None, help="复用 SQLite 中持久化的多轮会话 ID")
     parser.add_argument("--model-eval", action="store_true", help="运行模型行为评测，默认使用 mock")
     parser.add_argument("--model-eval-online", action="store_true", help="使用智谱 API 运行模型行为评测")
     parser.add_argument("--model-eval-max-cases", type=int, default=None, help="限制模型行为评测案例数")
@@ -55,15 +62,35 @@ def main() -> None:
             max_retries=config.max_retries,
         )
     assistant = DiagnosticAssistant(knowledge_base.retriever, knowledge_base.rules, llm_client)
+    configured_db_path = Path(config.equipment_database_path)
+    if not configured_db_path.is_absolute() and configured_db_path.parent == Path("outputs"):
+        database_path = output_dir / configured_db_path.name
+    elif not configured_db_path.is_absolute():
+        database_path = project_root / configured_db_path
+    else:
+        database_path = configured_db_path
+    database = OperationDatabase(database_path, rules=knowledge_base.rules)
     tools = DiagnosticToolRegistry(
         knowledge_base.retriever,
         knowledge_base.rules,
         timeout_seconds=config.tool_timeout_seconds,
+        database=database,
+    )
+    planner_mode = (
+        "function_calling"
+        if args.function_calling or config.tool_planner == "function_calling"
+        else "deterministic"
     )
     # The deterministic orchestrator is inexpensive and is also used to record
     # tool traces during model evaluation. It is exposed over HTTP only with
     # --agent to preserve the original API startup behavior.
-    agent = DiagnosticAgent(assistant, tools)
+    agent = DiagnosticAgent(
+        assistant,
+        tools,
+        session_store=database,
+        llm_client=llm_client,
+        tool_planner=planner_mode,
+    )
     api_agent = agent if args.agent else None
 
     if args.serve:
@@ -77,7 +104,7 @@ def main() -> None:
         return
 
     if args.query:
-        result = agent.run(args.query, top_k=args.top_k) if agent else assistant.ask(args.query, top_k=args.top_k)
+        result = agent.run(args.query, top_k=args.top_k, session_id=args.session_id)
         if args.json:
             print(json.dumps(result, ensure_ascii=False, indent=2))
         else:

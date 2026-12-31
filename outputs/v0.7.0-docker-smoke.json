@@ -1,0 +1,849 @@
+{
+  "session": {
+    "session_id": "45185c3930374b8cafbeeb197f0e9809",
+    "equipment_id": "SIM-CNC-001",
+    "created_at": "2026-12-31T06:31:11+00:00"
+  },
+  "first": {
+    "query": "ALM-510 自动换刀超时",
+    "answer": "【工业设备故障辅助诊断】\n查询：ALM-510 自动换刀超时\n识别子系统：tool_changer｜意图：alarm\n初步判断：刀库或机械手自动换刀卡滞（规则与证据排序分数 0.75，不是概率）｜证据引用：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]\n风险等级：critical\n安全提示：当前描述包含高风险信号或高风险故障证据。先停止自动运行，按现场规程执行能源隔离、验电或挂牌上锁，再进行检查。\n停机条件：机械手停在危险位置、刀具未可靠夹持或安全互锁异常时必须停机，禁止手动强推机构。｜依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]\n建议检查顺序（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）：\n1. 记录换刀步骤、刀号、刀库位置和报警代码\n2. 检查气源压力和刀库定位传感器\n3. 检查刀套、机械手夹爪和刀柄法兰\n4. 确认机构内是否有切屑干涉\n可能原因（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）：“刀柄法兰或拉钉损坏；刀套或夹爪卡滞；定位传感器未到位；气压不足；切屑进入机构”\n建议动作（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）：“停止自动运行并保持现场状态；清除可见切屑前完成安全停机；机械手停在危险位置时由授权人员隔离能源处理”\n需要补充的信息：机械手停在什么位置？；是否有气压下降或传感器不到位报警？；换刀前后的刀号和刀套位置是什么？\n证据来源：\n- [DOC-011/DOC-011-C01] 常见报警代码与子系统索引 / 报警代码 （得分 0.497）\n- [DOC-007/DOC-007-C01] 刀库、机械手与自动换刀故障排查手册 / 典型症状 （得分 0.443）\n- [DOC-007/DOC-007-C03] 刀库、机械手与自动换刀故障排查手册 / 常见原因 （得分 0.216）\n说明：本系统用于辅助检索和初步判断，不能替代授权维修人员、设备手册和企业安全规程。",
+    "request_id": "e16c711be9f346168bb3f6e643a9a095",
+    "subsystem": "tool_changer",
+    "intent": "alarm",
+    "safety_flag": true,
+    "safety_caution": false,
+    "conflict_flag": false,
+    "abstained": false,
+    "confidence_score": 0.7499999999999999,
+    "ranking_score": 0.7499999999999999,
+    "ranking_margin": 0.7499999999999999,
+    "latency_ms": 0.40946800004348916,
+    "candidates": [
+      {
+        "fault_id": "F006",
+        "name": "刀库或机械手自动换刀卡滞",
+        "severity": "critical",
+        "score": 0.7499999999999999,
+        "matched_signals": [
+          "换刀超时",
+          "ALM-510"
+        ],
+        "causes": [
+          "刀柄法兰或拉钉损坏",
+          "刀套或夹爪卡滞",
+          "定位传感器未到位",
+          "气压不足",
+          "切屑进入机构"
+        ],
+        "checks": [
+          "记录换刀步骤、刀号、刀库位置和报警代码",
+          "检查气源压力和刀库定位传感器",
+          "检查刀套、机械手夹爪和刀柄法兰",
+          "确认机构内是否有切屑干涉"
+        ],
+        "actions": [
+          "停止自动运行并保持现场状态",
+          "清除可见切屑前完成安全停机",
+          "机械手停在危险位置时由授权人员隔离能源处理"
+        ],
+        "stop_condition": "机械手停在危险位置、刀具未可靠夹持或安全互锁异常时必须停机，禁止手动强推机构。",
+        "evidence_chunk_ids": [
+          "DOC-007-C01",
+          "DOC-007-C03",
+          "DOC-001-C02",
+          "DOC-011-C01"
+        ],
+        "follow_up_questions": [
+          "机械手停在什么位置？",
+          "是否有气压下降或传感器不到位报警？",
+          "换刀前后的刀号和刀套位置是什么？"
+        ]
+      }
+    ],
+    "citations": [
+      {
+        "chunk_id": "DOC-011-C01",
+        "doc_id": "DOC-011",
+        "title": "常见报警代码与子系统索引",
+        "section": "报警代码",
+        "text": "ALM-101表示主轴温度或主轴冷却相关异常，需结合温度曲线、冷却风道和负载判断。\nALM-205表示进给轴伺服跟随误差或过载，需记录轴号、发生程序段、机械阻力和编码器状态。\nALM-310表示集中润滑压力不足，需检查油位、油泵、过滤器、管路和压力开关。\nALM-420表示切削液流量或液位异常，需检查液箱、泵、过滤器、喷嘴和液位传感器。\nALM-510表示自动换刀超时或刀库定位异常，需检查刀套、机械手、传感器、气压和切屑。\nALM-610表示液压夹具压力不足，需停止加工并检查泵站、泄漏、夹紧缸和压力开关。",
+        "score": 0.4972591081973152,
+        "vector_score": 0.2644685535802928,
+        "lexical_score": 0.7999999999999999,
+        "bm25_score": 0.7672056149126165,
+        "matched_terms": [
+          "alm-510",
+          "自动换刀超时",
+          "自动",
+          "动换",
+          "换刀",
+          "刀超",
+          "超时",
+          "自动换",
+          "动换刀",
+          "换刀超",
+          "刀超时"
+        ]
+      },
+      {
+        "chunk_id": "DOC-007-C01",
+        "doc_id": "DOC-007",
+        "title": "刀库、机械手与自动换刀故障排查手册",
+        "section": "典型症状",
+        "text": "自动换刀过程中出现刀库定位不到位、机械手停在中间位置、刀套打不开、换刀超时或刀具掉落风险。",
+        "score": 0.4425378113431079,
+        "vector_score": 0.10676296277259284,
+        "lexical_score": 0.6690909090909091,
+        "bm25_score": 1.0,
+        "matched_terms": [
+          "自动",
+          "动换",
+          "换刀",
+          "刀超",
+          "超时",
+          "自动换",
+          "动换刀",
+          "换刀超",
+          "刀超时"
+        ]
+      },
+      {
+        "chunk_id": "DOC-007-C03",
+        "doc_id": "DOC-007",
+        "title": "刀库、机械手与自动换刀故障排查手册",
+        "section": "常见原因",
+        "text": "常见原因包括刀柄拉钉损坏、刀套卡滞、夹爪磨损、定位传感器未到位、气压不足、刀库同步参数异常或切屑进入机构。",
+        "score": 0.21622383127776462,
+        "vector_score": 0.036725401152739534,
+        "lexical_score": 0.4072727272727273,
+        "bm25_score": 0.45828126075684966,
+        "matched_terms": [
+          "自动",
+          "动换",
+          "换刀",
+          "自动换",
+          "动换刀"
+        ]
+      }
+    ],
+    "conversation_history": [],
+    "grounded_prompt": "你是工业设备知识库辅助诊断助手。只能依据给定的知识片段、结构化候选和已执行工具结果回答。不要编造报警代码、测量值、维修记录或设备型号。候选分数是排序分数，不是概率。先给出风险和停机条件，再给出检查顺序。对急停、安全门、夹具失压、刀具掉落、电气危险和异常撞击，必须建议停止运行并遵守能源隔离和授权维修流程。每个关键判断都要引用[文档ID/片段ID]。如果证据不足、报警未知或信息冲突，要明确拒答并提出补充问题。工具结果只用于核验报警、知识和模拟状态，不能覆盖本地安全规则。\n\n当前用户问题：ALM-510 自动换刀超时\n\n结构化候选：\nF006 刀库或机械手自动换刀卡滞 | severity=critical | score=0.750 | signals=换刀超时,ALM-510\n\n检索证据：\n[DOC-011/DOC-011-C01] 常见报警代码与子系统索引 / 报警代码\nALM-101表示主轴温度或主轴冷却相关异常，需结合温度曲线、冷却风道和负载判断。\nALM-205表示进给轴伺服跟随误差或过载，需记录轴号、发生程序段、机械阻力和编码器状态。\nALM-310表示集中润滑压力不足，需检查油位、油泵、过滤器、管路和压力开关。\nALM-420表示切削液流量或液位异常，需检查液箱、泵、过滤器、喷嘴和液位传感器。\nALM-510表示自动换刀超时或刀库定位异常，需检查刀套、机械手、传感器、气压和切屑。\nALM-610表示液压夹具压力不足，需停止加工并检查泵站、泄漏、夹紧缸和压力开关。\n[DOC-007/DOC-007-C01] 刀库、机械手与自动换刀故障排查手册 / 典型症状\n自动换刀过程中出现刀库定位不到位、机械手停在中间位置、刀套打不开、换刀超时或刀具掉落风险。\n[DOC-007/DOC-007-C03] 刀库、机械手与自动换刀故障排查手册 / 常见原因\n常见原因包括刀柄拉钉损坏、刀套卡滞、夹爪磨损、定位传感器未到位、气压不足、刀库同步参数异常或切屑进入机构。\n\n安全兜底提示：False\n报警或子系统冲突：False\n\n如果当前问题是在追问上一轮报警、设备或处置步骤，可以结合对话历史理解“它、该报警、第二步”等指代；但具体检查项、参数和引用仍只能来自当前证据。\n请按照以下结构输出：风险等级、初步判断、立即动作、建议检查顺序、可能原因、证据引用、需要补充的信息。\n输出中必须包含逐字字段“证据引用：”，并在该字段后列出实际使用的 [文档ID/片段ID]；即使使用 Markdown 标题或加粗，也不能省略“证据引用：”字段，不能只在正文括号中分散放置引用。",
+    "original_query": "ALM-510 自动换刀超时",
+    "query_rewrite": {
+      "rewritten": false,
+      "reason": "self_contained_query"
+    },
+    "session_id": "45185c3930374b8cafbeeb197f0e9809",
+    "conversation_context": {
+      "equipment_id": "SIM-CNC-001",
+      "alarm_codes": [
+        "ALM-510"
+      ],
+      "subsystem": "tool_changer",
+      "last_query": "ALM-510 自动换刀超时",
+      "last_resolved_query": "ALM-510 自动换刀超时",
+      "last_agent_status": "safety_guidance"
+    },
+    "agent_trace": [
+      {
+        "step": 1,
+        "tool": "lookup_alarm_code",
+        "call_id": "",
+        "source": "deterministic_policy",
+        "arguments": {
+          "alarm_code": "ALM-510"
+        },
+        "ok": true,
+        "parameter_valid": true,
+        "error_type": "",
+        "result_summary": {
+          "alarm_code": "ALM-510",
+          "known": true,
+          "match_count": 1,
+          "fault_ids": [
+            "F006"
+          ]
+        },
+        "citation_ids": [],
+        "latency_ms": 0.339,
+        "error": ""
+      },
+      {
+        "step": 2,
+        "tool": "search_equipment_knowledge",
+        "call_id": "",
+        "source": "deterministic_policy",
+        "arguments": {
+          "query": "ALM-510 自动换刀超时",
+          "top_k": 5,
+          "mode": "hybrid"
+        },
+        "ok": true,
+        "parameter_valid": true,
+        "error_type": "",
+        "result_summary": {
+          "query": "ALM-510 自动换刀超时",
+          "result_count": 5,
+          "chunk_ids": [
+            "DOC-011-C01",
+            "DOC-007-C01",
+            "DOC-007-C03",
+            "DOC-001-C02",
+            "DOC-009-C01"
+          ],
+          "doc_ids": [
+            "DOC-001",
+            "DOC-007",
+            "DOC-009",
+            "DOC-011"
+          ],
+          "top_results": [
+            {
+              "chunk_id": "DOC-011-C01",
+              "doc_id": "DOC-011",
+              "title": "常见报警代码与子系统索引",
+              "section": "报警代码",
+              "score": 0.497259
+            },
+            {
+              "chunk_id": "DOC-007-C01",
+              "doc_id": "DOC-007",
+              "title": "刀库、机械手与自动换刀故障排查手册",
+              "section": "典型症状",
+              "score": 0.442538
+            },
+            {
+              "chunk_id": "DOC-007-C03",
+              "doc_id": "DOC-007",
+              "title": "刀库、机械手与自动换刀故障排查手册",
+              "section": "常见原因",
+              "score": 0.216224
+            }
+          ]
+        },
+        "citation_ids": [
+          "DOC-011-C01",
+          "DOC-007-C01",
+          "DOC-007-C03"
+        ],
+        "latency_ms": 2.567,
+        "error": ""
+      }
+    ],
+    "tool_planning": {
+      "mode": "deterministic",
+      "model_requested": false
+    },
+    "generation": {
+      "provider": "rules",
+      "model": "none",
+      "status": "baseline"
+    },
+    "agent_status": "safety_guidance",
+    "safety_fallback_active": true,
+    "needs_human_confirmation": false,
+    "handoff_reasons": [],
+    "planner_type": "deterministic_allowlist"
+  },
+  "followup": {
+    "query": "ALM-510 自动换刀超时 SIM-CNC-001 子系统 tool_changer\n后续追问：第二步检查什么？",
+    "answer": "【工业设备故障辅助诊断】\n查询：ALM-510 自动换刀超时 SIM-CNC-001 子系统 tool_changer\n后续追问：第二步检查什么？\n识别子系统：tool_changer｜意图：alarm\n初步判断：刀库或机械手自动换刀卡滞（规则与证据排序分数 0.75，不是概率）｜证据引用：[DOC-007/DOC-007-C01]、[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C02]\n风险等级：critical\n安全提示：当前描述包含高风险信号或高风险故障证据。先停止自动运行，按现场规程执行能源隔离、验电或挂牌上锁，再进行检查。\n停机条件：机械手停在危险位置、刀具未可靠夹持或安全互锁异常时必须停机，禁止手动强推机构。｜依据：[DOC-007/DOC-007-C01]、[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C02]\n建议检查顺序（依据：[DOC-007/DOC-007-C01]、[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C02]）：\n1. 记录换刀步骤、刀号、刀库位置和报警代码\n2. 检查气源压力和刀库定位传感器\n3. 检查刀套、机械手夹爪和刀柄法兰\n4. 确认机构内是否有切屑干涉\n可能原因（依据：[DOC-007/DOC-007-C01]、[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C02]）：“刀柄法兰或拉钉损坏；刀套或夹爪卡滞；定位传感器未到位；气压不足；切屑进入机构”\n建议动作（依据：[DOC-007/DOC-007-C01]、[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C02]）：“停止自动运行并保持现场状态；清除可见切屑前完成安全停机；机械手停在危险位置时由授权人员隔离能源处理”\n需要补充的信息：机械手停在什么位置？；是否有气压下降或传感器不到位报警？；换刀前后的刀号和刀套位置是什么？\n证据来源：\n- [DOC-007/DOC-007-C01] 刀库、机械手与自动换刀故障排查手册 / 典型症状 （得分 0.431）\n- [DOC-011/DOC-011-C01] 常见报警代码与子系统索引 / 报警代码 （得分 0.425）\n- [DOC-007/DOC-007-C02] 刀库、机械手与自动换刀故障排查手册 / 初步检查 （得分 0.347）\n说明：本系统用于辅助检索和初步判断，不能替代授权维修人员、设备手册和企业安全规程。",
+    "request_id": "ad63a75533a4462fbe7ab2c46d4d12c1",
+    "subsystem": "tool_changer",
+    "intent": "alarm",
+    "safety_flag": true,
+    "safety_caution": false,
+    "conflict_flag": false,
+    "abstained": false,
+    "confidence_score": 0.7499999999999999,
+    "ranking_score": 0.7499999999999999,
+    "ranking_margin": 0.7499999999999999,
+    "latency_ms": 1.9103369999697861,
+    "candidates": [
+      {
+        "fault_id": "F006",
+        "name": "刀库或机械手自动换刀卡滞",
+        "severity": "critical",
+        "score": 0.7499999999999999,
+        "matched_signals": [
+          "换刀超时",
+          "ALM-510"
+        ],
+        "causes": [
+          "刀柄法兰或拉钉损坏",
+          "刀套或夹爪卡滞",
+          "定位传感器未到位",
+          "气压不足",
+          "切屑进入机构"
+        ],
+        "checks": [
+          "记录换刀步骤、刀号、刀库位置和报警代码",
+          "检查气源压力和刀库定位传感器",
+          "检查刀套、机械手夹爪和刀柄法兰",
+          "确认机构内是否有切屑干涉"
+        ],
+        "actions": [
+          "停止自动运行并保持现场状态",
+          "清除可见切屑前完成安全停机",
+          "机械手停在危险位置时由授权人员隔离能源处理"
+        ],
+        "stop_condition": "机械手停在危险位置、刀具未可靠夹持或安全互锁异常时必须停机，禁止手动强推机构。",
+        "evidence_chunk_ids": [
+          "DOC-007-C01",
+          "DOC-007-C02",
+          "DOC-011-C01"
+        ],
+        "follow_up_questions": [
+          "机械手停在什么位置？",
+          "是否有气压下降或传感器不到位报警？",
+          "换刀前后的刀号和刀套位置是什么？"
+        ]
+      }
+    ],
+    "citations": [
+      {
+        "chunk_id": "DOC-007-C01",
+        "doc_id": "DOC-007",
+        "title": "刀库、机械手与自动换刀故障排查手册",
+        "section": "典型症状",
+        "text": "自动换刀过程中出现刀库定位不到位、机械手停在中间位置、刀套打不开、换刀超时或刀具掉落风险。",
+        "score": 0.4314799891661064,
+        "vector_score": 0.23755719955334847,
+        "lexical_score": 0.2541176470588235,
+        "bm25_score": 1.0,
+        "matched_terms": [
+          "自动",
+          "动换",
+          "换刀",
+          "刀超",
+          "超时",
+          "自动换",
+          "动换刀",
+          "换刀超",
+          "刀超时",
+          "tool_changer"
+        ]
+      },
+      {
+        "chunk_id": "DOC-011-C01",
+        "doc_id": "DOC-011",
+        "title": "常见报警代码与子系统索引",
+        "section": "报警代码",
+        "text": "ALM-101表示主轴温度或主轴冷却相关异常，需结合温度曲线、冷却风道和负载判断。\nALM-205表示进给轴伺服跟随误差或过载，需记录轴号、发生程序段、机械阻力和编码器状态。\nALM-310表示集中润滑压力不足，需检查油位、油泵、过滤器、管路和压力开关。\nALM-420表示切削液流量或液位异常，需检查液箱、泵、过滤器、喷嘴和液位传感器。\nALM-510表示自动换刀超时或刀库定位异常，需检查刀套、机械手、传感器、气压和切屑。\nALM-610表示液压夹具压力不足，需停止加工并检查泵站、泄漏、夹紧缸和压力开关。",
+        "score": 0.42456966230493376,
+        "vector_score": 0.21165318689582024,
+        "lexical_score": 0.36423529411764705,
+        "bm25_score": 0.9412534027548127,
+        "matched_terms": [
+          "alm-510",
+          "自动换刀超时",
+          "自动",
+          "动换",
+          "换刀",
+          "刀超",
+          "超时",
+          "自动换",
+          "动换刀",
+          "换刀超",
+          "刀超时",
+          "子系统",
+          "子系",
+          "系统",
+          "检查"
+        ]
+      },
+      {
+        "chunk_id": "DOC-007-C02",
+        "doc_id": "DOC-007",
+        "title": "刀库、机械手与自动换刀故障排查手册",
+        "section": "初步检查",
+        "text": "记录换刀步骤、刀号、刀库位置和报警代码。检查刀柄法兰、刀套、机械手夹爪、刀库定位传感器和气源压力，清除可见切屑前必须停止自动运行。",
+        "score": 0.34662099613996644,
+        "vector_score": 0.1911848135492427,
+        "lexical_score": 0.2348235294117647,
+        "bm25_score": 0.7780185712221199,
+        "matched_terms": [
+          "自动",
+          "动换",
+          "换刀",
+          "自动换",
+          "动换刀",
+          "tool_changer",
+          "步检",
+          "检查",
+          "步检查"
+        ]
+      }
+    ],
+    "conversation_history": [
+      {
+        "role": "user",
+        "content": "ALM-510 自动换刀超时",
+        "created_at": "2026-12-31T06:31:11+00:00",
+        "metadata": {}
+      },
+      {
+        "role": "assistant",
+        "content": "【工业设备故障辅助诊断】\n查询：ALM-510 自动换刀超时\n识别子系统：tool_changer｜意图：alarm\n初步判断：刀库或机械手自动换刀卡滞（规则与证据排序分数 0.75，不是概率）｜证据引用：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]\n风险等级：critical\n安全提示：当前描述包含高风险信号或高风险故障证据。先停止自动运行，按现场规程执行能源隔离、验电或挂牌上锁，再进行检查。\n停机条件：机械手停在危险位置、刀具未可靠夹持或安全互锁异常时必须停机，禁止手动强推机构。｜依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]\n建议检查顺序（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）：\n1. 记录换刀步骤、刀号、刀库位置和报警代码\n2. 检查气源压力和刀库定位传感器\n3. 检查刀套、机械手夹爪和刀柄法兰\n4. 确认机构内是否有切屑干涉\n可能原因（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）：“刀柄法兰或拉钉损坏；刀套或夹爪卡滞；定位传感器未到位；气压不足；切屑进入机构”\n建议动作（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）：“停止自动运行并保持现场状态；清除可见切屑前完成安全停机；机械手停在危险位置时由授权人员隔离能源处理”\n需要补充的信息：机械手停在什么位置？；是否有气压下降或传感器不到位报警？；换刀前后的刀号和刀套位置是什么？\n证据来源：\n- [DOC-011/DOC-011-C01] 常见报警代码与子系统索引 / 报警代码 （得分 0.497）\n- [DOC-007/DOC-007-C01] 刀库、机械手与自动换刀故障排查手册 / 典型症状 （得分 0.443）\n- [DOC-007/DOC-007-C03] 刀库、机械手与自动换刀故障排查手册 / 常见原因 （得分 0.216）\n说明：本系统用于辅助检索和初步判断，不能替代授权维修人员、设备手册和企业安全规程。",
+        "created_at": "2026-12-31T06:31:12+00:00",
+        "metadata": {
+          "agent_status": "safety_guidance",
+          "citation_count": 3,
+          "tool_count": 2,
+          "planner_mode": "deterministic"
+        }
+      }
+    ],
+    "grounded_prompt": "你是工业设备知识库辅助诊断助手。只能依据给定的知识片段、结构化候选和已执行工具结果回答。不要编造报警代码、测量值、维修记录或设备型号。候选分数是排序分数，不是概率。先给出风险和停机条件，再给出检查顺序。对急停、安全门、夹具失压、刀具掉落、电气危险和异常撞击，必须建议停止运行并遵守能源隔离和授权维修流程。每个关键判断都要引用[文档ID/片段ID]。如果证据不足、报警未知或信息冲突，要明确拒答并提出补充问题。工具结果只用于核验报警、知识和模拟状态，不能覆盖本地安全规则。\n\n最近对话历史（仅用于理解指代，不能替代当前检索证据）：\n用户：ALM-510 自动换刀超时\n助手：【工业设备故障辅助诊断】 查询：ALM-510 自动换刀超时 识别子系统：tool_changer｜意图：alarm 初步判断：刀库或机械手自动换刀卡滞（规则与证据排序分数 0.75，不是概率）｜证据引用：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03] 风险等级：critical 安全提示：当前描述包含高风险信号或高风险故障证据。先停止自动运行，按现场规程执行能源隔离、验电或挂牌上锁，再进行检查。 停机条件：机械手停在危险位置、刀具未可靠夹持或安全互锁异常时必须停机，禁止手动强推机构。｜依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03] 建议检查顺序（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）： 1. 记录换刀步骤、刀号、刀库位置和报警代码 2. 检查气源压力和刀库定位传感器 3. 检查刀套、机械手夹爪和刀柄法兰 4. 确认机构内是否有切屑干涉 可能原因（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）：“刀柄法兰或拉钉损坏；刀套或夹爪卡滞；定位传感器未到位；气压不足；切屑进入机构” 建议动作（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）：“停止自动运行并保持现场状态；清除可见切屑前完成安全停机；机械手停在危险位置时由授权人员隔离能源处理” 需要补充的信息：机械手停在什么位置？；是否有气压下降或传感器不到位报警？；换刀前后的刀号和刀套位置是什么？ 证据来源： - [DOC-011/DOC-011-C01] 常见报警代码与子系统索引 / 报警代码 （得分 0.497） - [DOC-007/DOC-007-C01] 刀库、机械手与……（历史内容已截断）\n\n当前用户问题：ALM-510 自动换刀超时 SIM-CNC-001 子系统 tool_changer\n后续追问：第二步检查什么？\n\n结构化候选：\nF006 刀库或机械手自动换刀卡滞 | severity=critical | score=0.750 | signals=换刀超时,ALM-510\n\n检索证据：\n[DOC-007/DOC-007-C01] 刀库、机械手与自动换刀故障排查手册 / 典型症状\n自动换刀过程中出现刀库定位不到位、机械手停在中间位置、刀套打不开、换刀超时或刀具掉落风险。\n[DOC-011/DOC-011-C01] 常见报警代码与子系统索引 / 报警代码\nALM-101表示主轴温度或主轴冷却相关异常，需结合温度曲线、冷却风道和负载判断。\nALM-205表示进给轴伺服跟随误差或过载，需记录轴号、发生程序段、机械阻力和编码器状态。\nALM-310表示集中润滑压力不足，需检查油位、油泵、过滤器、管路和压力开关。\nALM-420表示切削液流量或液位异常，需检查液箱、泵、过滤器、喷嘴和液位传感器。\nALM-510表示自动换刀超时或刀库定位异常，需检查刀套、机械手、传感器、气压和切屑。\nALM-610表示液压夹具压力不足，需停止加工并检查泵站、泄漏、夹紧缸和压力开关。\n[DOC-007/DOC-007-C02] 刀库、机械手与自动换刀故障排查手册 / 初步检查\n记录换刀步骤、刀号、刀库位置和报警代码。检查刀柄法兰、刀套、机械手夹爪、刀库定位传感器和气源压力，清除可见切屑前必须停止自动运行。\n\n安全兜底提示：False\n报警或子系统冲突：False\n\n如果当前问题是在追问上一轮报警、设备或处置步骤，可以结合对话历史理解“它、该报警、第二步”等指代；但具体检查项、参数和引用仍只能来自当前证据。\n请按照以下结构输出：风险等级、初步判断、立即动作、建议检查顺序、可能原因、证据引用、需要补充的信息。\n输出中必须包含逐字字段“证据引用：”，并在该字段后列出实际使用的 [文档ID/片段ID]；即使使用 Markdown 标题或加粗，也不能省略“证据引用：”字段，不能只在正文括号中分散放置引用。",
+    "original_query": "第二步检查什么？",
+    "query_rewrite": {
+      "rewritten": true,
+      "reason": "coreference_or_short_followup",
+      "previous_user_query": "ALM-510 自动换刀超时",
+      "alarm_codes": [
+        "ALM-510"
+      ],
+      "equipment_id": "SIM-CNC-001",
+      "subsystem": "tool_changer"
+    },
+    "session_id": "45185c3930374b8cafbeeb197f0e9809",
+    "conversation_context": {
+      "equipment_id": "SIM-CNC-001",
+      "alarm_codes": [
+        "ALM-510"
+      ],
+      "subsystem": "tool_changer",
+      "last_query": "第二步检查什么？",
+      "last_resolved_query": "ALM-510 自动换刀超时 SIM-CNC-001 子系统 tool_changer\n后续追问：第二步检查什么？",
+      "last_agent_status": "safety_guidance"
+    },
+    "agent_trace": [
+      {
+        "step": 1,
+        "tool": "lookup_alarm_code",
+        "call_id": "",
+        "source": "deterministic_policy",
+        "arguments": {
+          "alarm_code": "ALM-510"
+        },
+        "ok": true,
+        "parameter_valid": true,
+        "error_type": "",
+        "result_summary": {
+          "alarm_code": "ALM-510",
+          "known": true,
+          "match_count": 1,
+          "fault_ids": [
+            "F006"
+          ]
+        },
+        "citation_ids": [],
+        "latency_ms": 0.426,
+        "error": ""
+      },
+      {
+        "step": 2,
+        "tool": "search_equipment_knowledge",
+        "call_id": "",
+        "source": "deterministic_policy",
+        "arguments": {
+          "query": "ALM-510 自动换刀超时 SIM-CNC-001 子系统 tool_changer\n后续追问：第二步检查什么？",
+          "top_k": 5,
+          "mode": "hybrid"
+        },
+        "ok": true,
+        "parameter_valid": true,
+        "error_type": "",
+        "result_summary": {
+          "query": "ALM-510 自动换刀超时 SIM-CNC-001 子系统 tool_changer\n后续追问：第二步检查什么？",
+          "result_count": 5,
+          "chunk_ids": [
+            "DOC-007-C01",
+            "DOC-011-C01",
+            "DOC-007-C02",
+            "DOC-002-C01",
+            "DOC-005-C02"
+          ],
+          "doc_ids": [
+            "DOC-002",
+            "DOC-005",
+            "DOC-007",
+            "DOC-011"
+          ],
+          "top_results": [
+            {
+              "chunk_id": "DOC-007-C01",
+              "doc_id": "DOC-007",
+              "title": "刀库、机械手与自动换刀故障排查手册",
+              "section": "典型症状",
+              "score": 0.43148
+            },
+            {
+              "chunk_id": "DOC-011-C01",
+              "doc_id": "DOC-011",
+              "title": "常见报警代码与子系统索引",
+              "section": "报警代码",
+              "score": 0.42457
+            },
+            {
+              "chunk_id": "DOC-007-C02",
+              "doc_id": "DOC-007",
+              "title": "刀库、机械手与自动换刀故障排查手册",
+              "section": "初步检查",
+              "score": 0.346621
+            }
+          ]
+        },
+        "citation_ids": [
+          "DOC-007-C01",
+          "DOC-011-C01",
+          "DOC-007-C02"
+        ],
+        "latency_ms": 5.155,
+        "error": ""
+      }
+    ],
+    "tool_planning": {
+      "mode": "deterministic",
+      "model_requested": false
+    },
+    "generation": {
+      "provider": "rules",
+      "model": "none",
+      "status": "baseline"
+    },
+    "agent_status": "safety_guidance",
+    "safety_fallback_active": true,
+    "needs_human_confirmation": false,
+    "handoff_reasons": [],
+    "planner_type": "deterministic_allowlist"
+  },
+  "work_orders": {
+    "query": "查询 ALM-510 的维修记录和当前工单",
+    "answer": "【工业设备故障辅助诊断】\n查询：查询 ALM-510 的维修记录和当前工单\n识别子系统：tool_changer｜意图：alarm\n初步判断：刀库或机械手自动换刀卡滞（规则与证据排序分数 0.53，不是概率）｜证据引用：[DOC-011/DOC-011-C01]、[DOC-001/DOC-001-C01]、[DOC-006/DOC-006-C04]\n风险等级：critical\n安全提示：当前描述包含高风险信号或高风险故障证据。先停止自动运行，按现场规程执行能源隔离、验电或挂牌上锁，再进行检查。\n停机条件：机械手停在危险位置、刀具未可靠夹持或安全互锁异常时必须停机，禁止手动强推机构。｜依据：[DOC-011/DOC-011-C01]、[DOC-001/DOC-001-C01]、[DOC-006/DOC-006-C04]\n建议检查顺序（依据：[DOC-011/DOC-011-C01]、[DOC-001/DOC-001-C01]、[DOC-006/DOC-006-C04]）：\n1. 记录换刀步骤、刀号、刀库位置和报警代码\n2. 检查气源压力和刀库定位传感器\n3. 检查刀套、机械手夹爪和刀柄法兰\n4. 确认机构内是否有切屑干涉\n可能原因（依据：[DOC-011/DOC-011-C01]、[DOC-001/DOC-001-C01]、[DOC-006/DOC-006-C04]）：“刀柄法兰或拉钉损坏；刀套或夹爪卡滞；定位传感器未到位；气压不足；切屑进入机构”\n建议动作（依据：[DOC-011/DOC-011-C01]、[DOC-001/DOC-001-C01]、[DOC-006/DOC-006-C04]）：“停止自动运行并保持现场状态；清除可见切屑前完成安全停机；机械手停在危险位置时由授权人员隔离能源处理”\n需要补充的信息：机械手停在什么位置？；是否有气压下降或传感器不到位报警？；换刀前后的刀号和刀套位置是什么？\n证据来源：\n- [DOC-011/DOC-011-C01] 常见报警代码与子系统索引 / 报警代码 （得分 0.249）\n- [DOC-006/DOC-006-C04] 切削液循环、流量与温控维护规范 / 操作限制 （得分 0.292）\n- [DOC-001/DOC-001-C01] 数控加工中心安全操作与能源隔离规范 / 适用范围 （得分 0.063）\n说明：本系统用于辅助检索和初步判断，不能替代授权维修人员、设备手册和企业安全规程。",
+    "request_id": "ebf1e67af28b471982e4f2e5c17faf20",
+    "subsystem": "tool_changer",
+    "intent": "alarm",
+    "safety_flag": true,
+    "safety_caution": false,
+    "conflict_flag": false,
+    "abstained": false,
+    "confidence_score": 0.53,
+    "ranking_score": 0.53,
+    "ranking_margin": 0.53,
+    "latency_ms": 0.41727799998625414,
+    "candidates": [
+      {
+        "fault_id": "F006",
+        "name": "刀库或机械手自动换刀卡滞",
+        "severity": "critical",
+        "score": 0.53,
+        "matched_signals": [
+          "ALM-510"
+        ],
+        "causes": [
+          "刀柄法兰或拉钉损坏",
+          "刀套或夹爪卡滞",
+          "定位传感器未到位",
+          "气压不足",
+          "切屑进入机构"
+        ],
+        "checks": [
+          "记录换刀步骤、刀号、刀库位置和报警代码",
+          "检查气源压力和刀库定位传感器",
+          "检查刀套、机械手夹爪和刀柄法兰",
+          "确认机构内是否有切屑干涉"
+        ],
+        "actions": [
+          "停止自动运行并保持现场状态",
+          "清除可见切屑前完成安全停机",
+          "机械手停在危险位置时由授权人员隔离能源处理"
+        ],
+        "stop_condition": "机械手停在危险位置、刀具未可靠夹持或安全互锁异常时必须停机，禁止手动强推机构。",
+        "evidence_chunk_ids": [
+          "DOC-001-C01",
+          "DOC-001-C03",
+          "DOC-011-C01"
+        ],
+        "follow_up_questions": [
+          "机械手停在什么位置？",
+          "是否有气压下降或传感器不到位报警？",
+          "换刀前后的刀号和刀套位置是什么？"
+        ]
+      }
+    ],
+    "citations": [
+      {
+        "chunk_id": "DOC-011-C01",
+        "doc_id": "DOC-011",
+        "title": "常见报警代码与子系统索引",
+        "section": "报警代码",
+        "text": "ALM-101表示主轴温度或主轴冷却相关异常，需结合温度曲线、冷却风道和负载判断。\nALM-205表示进给轴伺服跟随误差或过载，需记录轴号、发生程序段、机械阻力和编码器状态。\nALM-310表示集中润滑压力不足，需检查油位、油泵、过滤器、管路和压力开关。\nALM-420表示切削液流量或液位异常，需检查液箱、泵、过滤器、喷嘴和液位传感器。\nALM-510表示自动换刀超时或刀库定位异常，需检查刀套、机械手、传感器、气压和切屑。\nALM-610表示液压夹具压力不足，需停止加工并检查泵站、泄漏、夹紧缸和压力开关。",
+        "score": 0.24878193100163934,
+        "vector_score": 0.2483139361933418,
+        "lexical_score": 0.07999999999999999,
+        "bm25_score": 0.38483706438120546,
+        "matched_terms": [
+          "alm-510",
+          "记录"
+        ]
+      },
+      {
+        "chunk_id": "DOC-006-C04",
+        "doc_id": "DOC-006",
+        "title": "切削液循环、流量与温控维护规范",
+        "section": "操作限制",
+        "text": "不得在泵空转、液位过低或过滤器压差异常时强行运行。涉及泵、电机和电气接线的维修必须执行断电和授权流程。",
+        "score": 0.2924347701629404,
+        "vector_score": 0.033517763932618856,
+        "lexical_score": 0.12,
+        "bm25_score": 1.0,
+        "matched_terms": [
+          "的维",
+          "维修",
+          "的维修"
+        ]
+      },
+      {
+        "chunk_id": "DOC-001-C01",
+        "doc_id": "DOC-001",
+        "title": "数控加工中心安全操作与能源隔离规范",
+        "section": "适用范围",
+        "text": "本规程适用于VMC-850仿真加工中心的日常点检、故障确认和维修前准备。所有诊断结论只用于辅助判断，现场操作必须遵守企业安全规程和授权制度。",
+        "score": 0.06343947455162269,
+        "vector_score": 0.005603677871301948,
+        "lexical_score": 0.039999999999999994,
+        "bm25_score": 0.20942980688962645,
+        "matched_terms": [
+          "维修"
+        ]
+      }
+    ],
+    "conversation_history": [],
+    "grounded_prompt": "你是工业设备知识库辅助诊断助手。只能依据给定的知识片段、结构化候选和已执行工具结果回答。不要编造报警代码、测量值、维修记录或设备型号。候选分数是排序分数，不是概率。先给出风险和停机条件，再给出检查顺序。对急停、安全门、夹具失压、刀具掉落、电气危险和异常撞击，必须建议停止运行并遵守能源隔离和授权维修流程。每个关键判断都要引用[文档ID/片段ID]。如果证据不足、报警未知或信息冲突，要明确拒答并提出补充问题。工具结果只用于核验报警、知识和模拟状态，不能覆盖本地安全规则。\n\n当前用户问题：查询 ALM-510 的维修记录和当前工单\n\n结构化候选：\nF006 刀库或机械手自动换刀卡滞 | severity=critical | score=0.530 | signals=ALM-510\n\n检索证据：\n[DOC-011/DOC-011-C01] 常见报警代码与子系统索引 / 报警代码\nALM-101表示主轴温度或主轴冷却相关异常，需结合温度曲线、冷却风道和负载判断。\nALM-205表示进给轴伺服跟随误差或过载，需记录轴号、发生程序段、机械阻力和编码器状态。\nALM-310表示集中润滑压力不足，需检查油位、油泵、过滤器、管路和压力开关。\nALM-420表示切削液流量或液位异常，需检查液箱、泵、过滤器、喷嘴和液位传感器。\nALM-510表示自动换刀超时或刀库定位异常，需检查刀套、机械手、传感器、气压和切屑。\nALM-610表示液压夹具压力不足，需停止加工并检查泵站、泄漏、夹紧缸和压力开关。\n[DOC-006/DOC-006-C04] 切削液循环、流量与温控维护规范 / 操作限制\n不得在泵空转、液位过低或过滤器压差异常时强行运行。涉及泵、电机和电气接线的维修必须执行断电和授权流程。\n[DOC-001/DOC-001-C01] 数控加工中心安全操作与能源隔离规范 / 适用范围\n本规程适用于VMC-850仿真加工中心的日常点检、故障确认和维修前准备。所有诊断结论只用于辅助判断，现场操作必须遵守企业安全规程和授权制度。\n\n安全兜底提示：False\n报警或子系统冲突：False\n\n如果当前问题是在追问上一轮报警、设备或处置步骤，可以结合对话历史理解“它、该报警、第二步”等指代；但具体检查项、参数和引用仍只能来自当前证据。\n请按照以下结构输出：风险等级、初步判断、立即动作、建议检查顺序、可能原因、证据引用、需要补充的信息。\n输出中必须包含逐字字段“证据引用：”，并在该字段后列出实际使用的 [文档ID/片段ID]；即使使用 Markdown 标题或加粗，也不能省略“证据引用：”字段，不能只在正文括号中分散放置引用。",
+    "original_query": "查询 ALM-510 的维修记录和当前工单",
+    "query_rewrite": {
+      "rewritten": false,
+      "reason": "self_contained_query"
+    },
+    "session_id": null,
+    "conversation_context": {
+      "equipment_id": "SIM-CNC-001",
+      "alarm_codes": [
+        "ALM-510"
+      ],
+      "subsystem": "tool_changer",
+      "last_query": "查询 ALM-510 的维修记录和当前工单",
+      "last_resolved_query": "查询 ALM-510 的维修记录和当前工单",
+      "last_agent_status": "safety_guidance"
+    },
+    "agent_trace": [
+      {
+        "step": 1,
+        "tool": "lookup_alarm_code",
+        "call_id": "",
+        "source": "deterministic_policy",
+        "arguments": {
+          "alarm_code": "ALM-510"
+        },
+        "ok": true,
+        "parameter_valid": true,
+        "error_type": "",
+        "result_summary": {
+          "alarm_code": "ALM-510",
+          "known": true,
+          "match_count": 1,
+          "fault_ids": [
+            "F006"
+          ]
+        },
+        "citation_ids": [],
+        "latency_ms": 0.276,
+        "error": ""
+      },
+      {
+        "step": 2,
+        "tool": "search_equipment_knowledge",
+        "call_id": "",
+        "source": "deterministic_policy",
+        "arguments": {
+          "query": "查询 ALM-510 的维修记录和当前工单",
+          "top_k": 5,
+          "mode": "hybrid"
+        },
+        "ok": true,
+        "parameter_valid": true,
+        "error_type": "",
+        "result_summary": {
+          "query": "查询 ALM-510 的维修记录和当前工单",
+          "result_count": 5,
+          "chunk_ids": [
+            "DOC-006-C04",
+            "DOC-011-C01",
+            "DOC-002-C04",
+            "DOC-009-C03",
+            "DOC-001-C01"
+          ],
+          "doc_ids": [
+            "DOC-001",
+            "DOC-002",
+            "DOC-006",
+            "DOC-009",
+            "DOC-011"
+          ],
+          "top_results": [
+            {
+              "chunk_id": "DOC-006-C04",
+              "doc_id": "DOC-006",
+              "title": "切削液循环、流量与温控维护规范",
+              "section": "操作限制",
+              "score": 0.292435
+            },
+            {
+              "chunk_id": "DOC-011-C01",
+              "doc_id": "DOC-011",
+              "title": "常见报警代码与子系统索引",
+              "section": "报警代码",
+              "score": 0.248782
+            },
+            {
+              "chunk_id": "DOC-002-C04",
+              "doc_id": "DOC-002",
+              "title": "主轴系统点检与维护作业指导书",
+              "section": "维护要求",
+              "score": 0.06563
+            }
+          ]
+        },
+        "citation_ids": [
+          "DOC-006-C04",
+          "DOC-011-C01",
+          "DOC-002-C04"
+        ],
+        "latency_ms": 3.722,
+        "error": ""
+      },
+      {
+        "step": 3,
+        "tool": "get_equipment_status",
+        "call_id": "",
+        "source": "deterministic_policy",
+        "arguments": {},
+        "ok": true,
+        "parameter_valid": true,
+        "error_type": "",
+        "result_summary": {
+          "equipment_id": "SIM-CNC-001",
+          "known": true,
+          "mode": "simulation_sqlite",
+          "recent_alarm_count": 2,
+          "active_work_order_count": 1
+        },
+        "citation_ids": [],
+        "latency_ms": 0.584,
+        "error": ""
+      },
+      {
+        "step": 4,
+        "tool": "query_maintenance_history",
+        "call_id": "",
+        "source": "deterministic_policy",
+        "arguments": {
+          "equipment_id": "SIM-CNC-001",
+          "limit": 5,
+          "alarm_code": "ALM-510"
+        },
+        "ok": true,
+        "parameter_valid": true,
+        "error_type": "",
+        "result_summary": {
+          "equipment_id": "SIM-CNC-001",
+          "alarm_code": "ALM-510",
+          "count": 1,
+          "work_order_ids": [
+            "WO-SIM-0002"
+          ]
+        },
+        "citation_ids": [],
+        "latency_ms": 0.39,
+        "error": ""
+      }
+    ],
+    "tool_planning": {
+      "mode": "deterministic",
+      "model_requested": false
+    },
+    "generation": {
+      "provider": "rules",
+      "model": "none",
+      "status": "baseline"
+    },
+    "agent_status": "safety_guidance",
+    "safety_fallback_active": true,
+    "needs_human_confirmation": false,
+    "handoff_reasons": [],
+    "planner_type": "deterministic_allowlist"
+  },
+  "detail": {
+    "session_id": "45185c3930374b8cafbeeb197f0e9809",
+    "equipment_id": "SIM-CNC-001",
+    "created_at": "2026-12-31T06:31:11+00:00",
+    "updated_at": "2026-12-31T06:31:12+00:00",
+    "context": {
+      "equipment_id": "SIM-CNC-001",
+      "alarm_codes": [
+        "ALM-510"
+      ],
+      "subsystem": "tool_changer",
+      "last_query": "第二步检查什么？",
+      "last_resolved_query": "ALM-510 自动换刀超时 SIM-CNC-001 子系统 tool_changer\n后续追问：第二步检查什么？",
+      "last_agent_status": "safety_guidance"
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "ALM-510 自动换刀超时",
+        "created_at": "2026-12-31T06:31:11+00:00",
+        "metadata": {}
+      },
+      {
+        "role": "assistant",
+        "content": "【工业设备故障辅助诊断】\n查询：ALM-510 自动换刀超时\n识别子系统：tool_changer｜意图：alarm\n初步判断：刀库或机械手自动换刀卡滞（规则与证据排序分数 0.75，不是概率）｜证据引用：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]\n风险等级：critical\n安全提示：当前描述包含高风险信号或高风险故障证据。先停止自动运行，按现场规程执行能源隔离、验电或挂牌上锁，再进行检查。\n停机条件：机械手停在危险位置、刀具未可靠夹持或安全互锁异常时必须停机，禁止手动强推机构。｜依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]\n建议检查顺序（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）：\n1. 记录换刀步骤、刀号、刀库位置和报警代码\n2. 检查气源压力和刀库定位传感器\n3. 检查刀套、机械手夹爪和刀柄法兰\n4. 确认机构内是否有切屑干涉\n可能原因（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）：“刀柄法兰或拉钉损坏；刀套或夹爪卡滞；定位传感器未到位；气压不足；切屑进入机构”\n建议动作（依据：[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C01]、[DOC-007/DOC-007-C03]）：“停止自动运行并保持现场状态；清除可见切屑前完成安全停机；机械手停在危险位置时由授权人员隔离能源处理”\n需要补充的信息：机械手停在什么位置？；是否有气压下降或传感器不到位报警？；换刀前后的刀号和刀套位置是什么？\n证据来源：\n- [DOC-011/DOC-011-C01] 常见报警代码与子系统索引 / 报警代码 （得分 0.497）\n- [DOC-007/DOC-007-C01] 刀库、机械手与自动换刀故障排查手册 / 典型症状 （得分 0.443）\n- [DOC-007/DOC-007-C03] 刀库、机械手与自动换刀故障排查手册 / 常见原因 （得分 0.216）\n说明：本系统用于辅助检索和初步判断，不能替代授权维修人员、设备手册和企业安全规程。",
+        "created_at": "2026-12-31T06:31:12+00:00",
+        "metadata": {
+          "agent_status": "safety_guidance",
+          "citation_count": 3,
+          "tool_count": 2,
+          "planner_mode": "deterministic"
+        }
+      },
+      {
+        "role": "user",
+        "content": "第二步检查什么？",
+        "created_at": "2026-12-31T06:31:12+00:00",
+        "metadata": {}
+      },
+      {
+        "role": "assistant",
+        "content": "【工业设备故障辅助诊断】\n查询：ALM-510 自动换刀超时 SIM-CNC-001 子系统 tool_changer\n后续追问：第二步检查什么？\n识别子系统：tool_changer｜意图：alarm\n初步判断：刀库或机械手自动换刀卡滞（规则与证据排序分数 0.75，不是概率）｜证据引用：[DOC-007/DOC-007-C01]、[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C02]\n风险等级：critical\n安全提示：当前描述包含高风险信号或高风险故障证据。先停止自动运行，按现场规程执行能源隔离、验电或挂牌上锁，再进行检查。\n停机条件：机械手停在危险位置、刀具未可靠夹持或安全互锁异常时必须停机，禁止手动强推机构。｜依据：[DOC-007/DOC-007-C01]、[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C02]\n建议检查顺序（依据：[DOC-007/DOC-007-C01]、[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C02]）：\n1. 记录换刀步骤、刀号、刀库位置和报警代码\n2. 检查气源压力和刀库定位传感器\n3. 检查刀套、机械手夹爪和刀柄法兰\n4. 确认机构内是否有切屑干涉\n可能原因（依据：[DOC-007/DOC-007-C01]、[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C02]）：“刀柄法兰或拉钉损坏；刀套或夹爪卡滞；定位传感器未到位；气压不足；切屑进入机构”\n建议动作（依据：[DOC-007/DOC-007-C01]、[DOC-011/DOC-011-C01]、[DOC-007/DOC-007-C02]）：“停止自动运行并保持现场状态；清除可见切屑前完成安全停机；机械手停在危险位置时由授权人员隔离能源处理”\n需要补充的信息：机械手停在什么位置？；是否有气压下降或传感器不到位报警？；换刀前后的刀号和刀套位置是什么？\n证据来源：\n- [DOC-007/DOC-007-C01] 刀库、机械手与自动换刀故障排查手册 / 典型症状 （得分 0.431）\n- [DOC-011/DOC-011-C01] 常见报警代码与子系统索引 / 报警代码 （得分 0.425）\n- [DOC-007/DOC-007-C02] 刀库、机械手与自动换刀故障排查手册 / 初步检查 （得分 0.347）\n说明：本系统用于辅助检索和初步判断，不能替代授权维修人员、设备手册和企业安全规程。",
+        "created_at": "2026-12-31T06:31:12+00:00",
+        "metadata": {
+          "agent_status": "safety_guidance",
+          "citation_count": 3,
+          "tool_count": 2,
+          "planner_mode": "deterministic"
+        }
+      }
+    ]
+  },
+  "metrics": {
+    "service": "industrial-diagnosis",
+    "version": "0.7.0",
+    "uptime_seconds": 2.093,
+    "request_count": 8,
+    "error_count": 0,
+    "llm_enabled": false,
+    "agent_enabled": true,
+    "planner_type": "deterministic_allowlist"
+  }
+}

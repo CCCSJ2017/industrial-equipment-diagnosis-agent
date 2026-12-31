@@ -28,6 +28,7 @@ class DiagnosticAssistant:
         top_k: int = 5,
         mode: str = "hybrid",
         filters: dict[str, str | Iterable[str]] | None = None,
+        history: list[dict] | None = None,
     ) -> dict:
         if not query.strip():
             raise ValueError("query cannot be empty")
@@ -94,12 +95,14 @@ class DiagnosticAssistant:
             "answer": answer,
             "candidates": candidates_payload,
             "citations": citations_payload,
+            "conversation_history": history or [],
             "grounded_prompt": build_grounded_prompt(
                 query=query,
                 candidates=candidates_payload,
                 citations=citations_payload,
                 safety_caution=safety_caution,
                 conflict=conflict,
+                history=history or [],
             ),
         }
         if self.llm_client is not None:
@@ -111,6 +114,7 @@ class DiagnosticAssistant:
             result["query"], result["candidates"], result["citations"],
             result["safety_caution"], result["conflict_flag"],
             tool_trace=result.get("agent_trace"),
+            history=result.get("conversation_history"),
         )
         generated = self.llm_client.complete(messages)
         if generated.ok and self._generation_is_safe(generated.text, result):

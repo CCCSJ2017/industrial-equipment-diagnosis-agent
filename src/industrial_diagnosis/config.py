@@ -14,6 +14,8 @@ class AppConfig:
     tool_timeout_seconds: float = 5.0
     generation_enabled: bool = False
     log_level: str = "INFO"
+    equipment_database_path: str = "outputs/equipment_operations.db"
+    tool_planner: str = "deterministic"
 
     @classmethod
     def from_env(cls) -> "AppConfig":
@@ -29,6 +31,10 @@ class AppConfig:
             generation_enabled=os.getenv("LLM_ENABLED", "0").lower()
             in {"1", "true", "yes", "on"},
             log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
+            equipment_database_path=os.getenv(
+                "EQUIPMENT_DATABASE_PATH", "outputs/equipment_operations.db"
+            ),
+            tool_planner=os.getenv("AGENT_TOOL_PLANNER", "deterministic").lower(),
         )
 
     def require_api_key(self) -> None:

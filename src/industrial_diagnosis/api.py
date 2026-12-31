@@ -7,6 +7,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Literal
 
+from . import __version__
 from .assistant import DiagnosticAssistant
 from .tools import DiagnosticAgent
 
@@ -35,6 +36,10 @@ if FastAPI is not None:
         top_k: int = Field(default=5, ge=1, le=50)
         mode: Literal["hybrid", "vector", "lexical", "bm25"] = "hybrid"
         filters: dict[str, str | list[str]] | None = None
+        session_id: str | None = Field(default=None, max_length=64)
+
+    class SessionCreateRequest(BaseModel):
+        equipment_id: str | None = Field(default="SIM-CNC-001", max_length=64)
 
     class HealthResponse(BaseModel):
         status: str
@@ -62,6 +67,7 @@ if FastAPI is not None:
 
 else:  # pragma: no cover - only used when optional API dependencies are absent.
     DiagnoseRequest = None
+    SessionCreateRequest = None
     HealthResponse = None
     MetricsResponse = None
     DiagnoseResponse = None
@@ -152,7 +158,7 @@ def create_app(
 
     configure_logging(log_level)
 
-    app = FastAPI(title="Industrial Equipment Diagnosis Agent", version="0.6.0")
+    app = FastAPI(title="Industrial Equipment Diagnosis Agent", version=__version__)
     started_at = time.time()
     request_count = 0
     error_count = 0
@@ -279,11 +285,34 @@ def create_app(
         if agent is None:
             raise HTTPException(status_code=503, detail="agent is not configured")
         try:
-            result = agent.run(request.query, request.top_k, request.mode)
+            result = agent.run(
+                request.query,
+                request.top_k,
+                request.mode,
+                session_id=request.session_id,
+            )
             result["request_id"] = http_request.state.request_id
             return result
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc).strip("'")) from exc
         except (ValueError, TypeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/sessions")
+    def create_session(request: SessionCreateRequest) -> dict[str, Any]:
+        if agent is None or agent.session_store is None:
+            raise HTTPException(status_code=503, detail="session store is not configured")
+        return agent.create_session(request.equipment_id)
+
+    @app.get("/sessions/{session_id}")
+    def get_session(session_id: str) -> dict[str, Any]:
+        if agent is None or agent.session_store is None:
+            raise HTTPException(status_code=503, detail="session store is not configured")
+        session = agent.session_store.get_session(session_id)
+        if session is None:
+            raise HTTPException(status_code=404, detail="session not found")
+        session["messages"] = agent.session_store.list_messages(session_id)
+        return session
 
     @app.get("/metrics", response_model=MetricsResponse)
     def metrics() -> dict[str, Any]:
@@ -295,7 +324,7 @@ def create_app(
             "error_count": error_count,
             "llm_enabled": assistant.llm_client is not None,
             "agent_enabled": agent is not None,
-            "planner_type": "deterministic_allowlist" if agent is not None else "none",
+            "planner_type": agent.planner_type if agent is not None else "none",
         }
 
     return app

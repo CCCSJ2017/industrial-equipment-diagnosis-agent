@@ -3,7 +3,9 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src \
-    TOOL_TIMEOUT_SECONDS=5
+    TOOL_TIMEOUT_SECONDS=5 \
+    EQUIPMENT_DATABASE_PATH=/app/outputs/equipment_operations.db \
+    AGENT_TOOL_PLANNER=deterministic
 
 WORKDIR /app
 COPY pyproject.toml requirements.txt ./

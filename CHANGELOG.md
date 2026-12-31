@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- Added a SQLite equipment operations database for simulated equipment status, alarm events, work orders, chat sessions and persisted messages.
+- Added parameterized SQL queries and a `query_maintenance_history` allow-listed tool with alarm-code and limit validation.
+- Added persistent multi-turn sessions, follow-up coreference expansion, conversation context, and `POST /sessions`, `GET /sessions/{id}` APIs.
+- Added OpenAI/Zhipu-compatible function tool schemas and an optional guarded model function-calling planner.
+- Model-generated tool requests still pass through local allow-list, JSON argument validation, parameter validation, timeout, audit trace and mandatory evidence/alarm guardrails; invalid plans fall back to the deterministic planner.
+- Added `session_id` support to `/agent/diagnose`, request/response metadata for query rewrites and planning decisions, and `AGENT_TOOL_PLANNER` / `EQUIPMENT_DATABASE_PATH` configuration.
+- Added offline tests for SQL injection-safe lookups, work-order history, tool schemas, rejected tool calls, planner fallback, SQLite session persistence and multi-turn HTTP APIs.
+
 ## 0.6.0
 
 - Added optional Zhipu Chat Completions generation with environment-only API key configuration.

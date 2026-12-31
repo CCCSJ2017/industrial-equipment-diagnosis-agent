@@ -6,8 +6,15 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from typing import Any
 
+from .conversation import resolve_contextual_query
+from .database import OperationDatabase
+from .prompting import build_tool_planning_messages
 from .retrieval import HybridRetriever
 from .schemas import FaultRule
+from .tool_calling import TOOL_SCHEMAS
+
+
+ALARM_CODE_PATTERN = r"ALM-[0-9A-Z-]{1,20}"
 
 
 @dataclass(frozen=True)
@@ -27,6 +34,7 @@ class DiagnosticToolRegistry:
         "lookup_alarm_code",
         "search_equipment_knowledge",
         "get_equipment_status",
+        "query_maintenance_history",
     }
 
     def __init__(
@@ -34,17 +42,12 @@ class DiagnosticToolRegistry:
         retriever: HybridRetriever,
         rules: list[FaultRule],
         timeout_seconds: float = 5.0,
+        database: OperationDatabase | None = None,
     ) -> None:
         self.retriever = retriever
         self.rules = rules
         self.timeout_seconds = max(0.1, float(timeout_seconds))
-        self._status = {
-            "equipment_id": "SIM-CNC-001",
-            "mode": "simulation",
-            "recent_alarms": ["ALM-420"],
-            "spindle_temperature": "elevated",
-            "coolant_pressure": "normal",
-        }
+        self.database = database or OperationDatabase(rules=rules)
 
     def execute(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         started = time.perf_counter()
@@ -113,11 +116,13 @@ class DiagnosticToolRegistry:
             return self._lookup_alarm_code(arguments)
         if name == "search_equipment_knowledge":
             return self._search_knowledge(arguments)
+        if name == "query_maintenance_history":
+            return self._query_history(arguments)
         return self._get_status(arguments)
 
     def _lookup_alarm_code(self, arguments: dict[str, Any]) -> dict[str, Any]:
         code = str(arguments.get("alarm_code", "")).strip().upper()
-        if not re.fullmatch(r"ALM-[0-9A-Z-]{1,20}", code):
+        if not re.fullmatch(ALARM_CODE_PATTERN, code):
             raise ValueError("alarm_code must match ALM-* format")
         matches = [rule for rule in self.rules if code in rule.alarm_codes]
         return {
@@ -164,11 +169,26 @@ class DiagnosticToolRegistry:
             ],
         }
 
+    @staticmethod
+    def _equipment_id(arguments: dict[str, Any]) -> str:
+        equipment_id = str(arguments.get("equipment_id") or "SIM-CNC-001").strip()
+        if len(equipment_id) > 64 or not re.fullmatch(r"[A-Za-z0-9_-]+", equipment_id):
+            raise ValueError("equipment_id format is invalid")
+        return equipment_id
+
     def _get_status(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        equipment_id = str(arguments.get("equipment_id", self._status["equipment_id"]))
-        if equipment_id != self._status["equipment_id"]:
-            return {"equipment_id": equipment_id, "known": False, "status": {}}
-        return {"equipment_id": equipment_id, "known": True, "status": dict(self._status)}
+        equipment_id = self._equipment_id(arguments)
+        return self.database.get_equipment_status(equipment_id)
+
+    def _query_history(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        equipment_id = self._equipment_id(arguments)
+        limit = int(arguments.get("limit", 5))
+        alarm_code = arguments.get("alarm_code")
+        if alarm_code:
+            alarm_code = str(alarm_code).strip().upper()
+            if not re.fullmatch(ALARM_CODE_PATTERN, alarm_code):
+                raise ValueError("alarm_code must match ALM-* format")
+        return self.database.get_maintenance_history(equipment_id, limit=limit, alarm_code=alarm_code)
 
     @staticmethod
     def summarize(name: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -196,31 +216,47 @@ class DiagnosticToolRegistry:
                 "known": data.get("known"),
                 "mode": status.get("mode"),
                 "recent_alarm_count": len(status.get("recent_alarms", [])),
+                "active_work_order_count": len(status.get("active_work_orders", [])),
+            }
+        if name == "query_maintenance_history":
+            return {
+                "equipment_id": data.get("equipment_id"),
+                "alarm_code": data.get("alarm_code"),
+                "count": data.get("count"),
+                "work_order_ids": [
+                    item.get("work_order_id") for item in data.get("work_orders", [])
+                ],
             }
         return data
 
 
 class DiagnosticAgent:
-    """Fixed-step, allow-list tool orchestrator.
-
-    This is not an autonomous model function-calling agent. The local planner
-    decides which deterministic tools may run; the optional LLM only organizes
-    the already validated diagnosis and evidence.
-    """
+    """Fixed-step, allow-list tool orchestrator with optional guarded model planning."""
 
     def __init__(
         self,
         assistant: Any,
         tools: DiagnosticToolRegistry,
-        max_steps: int = 3,
+        max_steps: int = 4,
+        session_store: OperationDatabase | None = None,
+        llm_client: Any | None = None,
+        tool_planner: str = "deterministic",
     ) -> None:
         self.assistant = assistant
         self.tools = tools
         self.max_steps = max(1, min(int(max_steps), 5))
+        self.session_store = session_store
+        self.llm_client = llm_client
+        self.tool_planner = "function_calling" if tool_planner == "function_calling" else "deterministic"
+        self.planner_type = (
+            "guarded_model_function_calling_with_local_guardrails"
+            if self.tool_planner == "function_calling"
+            else "deterministic_allowlist"
+        )
 
     @staticmethod
     def plan_calls(query: str, top_k: int = 5, mode: str = "hybrid") -> list[tuple[str, dict[str, Any]]]:
-        alarm_codes = re.findall(r"ALM-[0-9A-Z-]+", query.upper())
+        alarm_codes = re.findall(ALARM_CODE_PATTERN, query.upper())
         calls: list[tuple[str, dict[str, Any]]] = []
         if alarm_codes:
             calls.append(("lookup_alarm_code", {"alarm_code": alarm_codes[0]}))
@@ -232,21 +268,187 @@ class DiagnosticAgent:
         )
         if any(term in query for term in ("状态", "当前", "运行", "继续")):
             calls.append(("get_equipment_status", {}))
+        if any(term in query for term in ("工单", "维修记录", "保养记录", "历史维修", "维修历史")):
+            history_arguments: dict[str, Any] = {
+                "equipment_id": "SIM-CNC-001",
+                "limit": 5,
+            }
+            if alarm_codes:
+                history_arguments["alarm_code"] = alarm_codes[0]
+            calls.append(("query_maintenance_history", history_arguments))
         return calls
 
-    def run(self, query: str, top_k: int = 5, mode: str = "hybrid") -> dict[str, Any]:
-        base = self.assistant.ask(query, top_k=top_k, mode=mode)
+    def _deterministic_plan(
+        self, query: str, top_k: int, mode: str
+    ) -> list[dict[str, Any]]:
+        return [
+            {
+                "name": name,
+                "arguments": arguments,
+                "source": "deterministic_policy",
+                "call_id": "",
+            }
+            for name, arguments in self.plan_calls(query, top_k, mode)
+        ]
+
+    def _plan_with_optional_model(
+        self,
+        query: str,
+        top_k: int,
+        mode: str,
+        context: dict[str, Any],
+    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        deterministic = self._deterministic_plan(query, top_k, mode)
+        if self.tool_planner != "function_calling":
+            return deterministic, {"mode": "deterministic", "model_requested": False}
+        if self.llm_client is None or not hasattr(self.llm_client, "complete"):
+            return deterministic, {
+                "mode": "deterministic",
+                "model_requested": True,
+                "fallback_reason": "no_chat_client",
+            }
+
+        messages = build_tool_planning_messages(query, context)
+        try:
+            response = self.llm_client.complete(messages, tools=TOOL_SCHEMAS, tool_choice="auto")
+        except Exception as exc:  # Planning failure must not break diagnosis.
+            return deterministic, {
+                "mode": "deterministic_fallback",
+                "model_requested": True,
+                "fallback_reason": "planner_exception",
+                "error": f"{type(exc).__name__}: {exc}"[:300],
+            }
+
+        if not getattr(response, "ok", False):
+            return deterministic, {
+                "mode": "deterministic_fallback",
+                "model_requested": True,
+                "provider": getattr(response, "provider", ""),
+                "model": getattr(response, "model", ""),
+                "request_id": getattr(response, "request_id", ""),
+                "fallback_reason": "model_request_failed",
+                "error": getattr(response, "error", "unknown planner error"),
+            }
+
+        requested = getattr(response, "tool_calls", None) or []
+        accepted: list[dict[str, Any]] = []
+        rejected: list[dict[str, Any]] = []
+        for call in requested[: self.max_steps]:
+            name = str(call.get("name", ""))
+            arguments = call.get("arguments") if isinstance(call.get("arguments"), dict) else {}
+            if name not in self.tools.ALLOWED:
+                rejected.append({**call, "reject_reason": "not_allowlisted"})
+            elif call.get("argument_error"):
+                rejected.append({**call, "reject_reason": call["argument_error"]})
+            else:
+                accepted.append(
+                    {
+                        "name": name,
+                        "arguments": arguments,
+                        "source": "model_function_call",
+                        "call_id": call.get("id", ""),
+                    }
+                )
+
+        if not accepted:
+            return deterministic, {
+                "mode": "deterministic_fallback",
+                "model_requested": True,
+                "provider": response.provider,
+                "model": response.model,
+                "request_id": response.request_id,
+                "latency_ms": response.latency_ms,
+                "requested_count": len(requested),
+                "accepted_count": 0,
+                "rejected": rejected,
+                "fallback_reason": "no_valid_model_tool_call",
+            }
+
+        names = {item["name"] for item in accepted}
+        guardrail_added: list[str] = []
+        alarm_codes = re.findall(ALARM_CODE_PATTERN, query.upper())
+        if alarm_codes and "lookup_alarm_code" not in names:
+            accepted.insert(
+                0,
+                {
+                    "name": "lookup_alarm_code",
+                    "arguments": {"alarm_code": alarm_codes[0]},
+                    "source": "local_safety_guardrail",
+                    "call_id": "",
+                },
+            )
+            guardrail_added.append("lookup_alarm_code")
+        if "search_equipment_knowledge" not in names:
+            accepted.append(
+                {
+                    "name": "search_equipment_knowledge",
+                    "arguments": {"query": query, "top_k": top_k, "mode": mode},
+                    "source": "local_evidence_guardrail",
+                    "call_id": "",
+                }
+            )
+            guardrail_added.append("search_equipment_knowledge")
+
+        return accepted[: self.max_steps], {
+            "mode": "guarded_model_function_calling",
+            "model_requested": True,
+            "provider": response.provider,
+            "model": response.model,
+            "request_id": response.request_id,
+            "latency_ms": response.latency_ms,
+            "requested_count": len(requested),
+            "accepted_count": len(accepted),
+            "rejected": rejected,
+            "guardrail_added_tools": guardrail_added,
+        }
+
+    def create_session(self, equipment_id: str | None = None) -> dict[str, Any]:
+        if self.session_store is None:
+            raise RuntimeError("session store is not configured")
+        return self.session_store.create_session(equipment_id)
+
+    def run(
+        self,
+        query: str,
+        top_k: int = 5,
+        mode: str = "hybrid",
+        session_id: str | None = None,
+        history: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        session_context: dict[str, Any] = {}
+        loaded_history = list(history or [])
+        if session_id and self.session_store is not None:
+            session = self.session_store.get_session(session_id)
+            if session is None:
+                raise KeyError(f"unknown session_id: {session_id}")
+            session_context = session.get("context", {})
+            loaded_history = self.session_store.list_messages(session_id)
+            self.session_store.add_message(session_id, "user", query)
+
+        resolved_query, rewrite_meta = resolve_contextual_query(
+            query, loaded_history, session_context
+        )
+        base = self.assistant.ask(
+            resolved_query,
+            top_k=top_k,
+            mode=mode,
+            history=loaded_history,
+        )
+        plan, planning_meta = self._plan_with_optional_model(
+            resolved_query, top_k, mode, session_context
+        )
         trace: list[dict[str, Any]] = []
 
-        for index, (name, arguments) in enumerate(
-            self.plan_calls(query, top_k, mode)[: self.max_steps],
-            start=1,
-        ):
+        for index, call in enumerate(plan[: self.max_steps], start=1):
+            name = call["name"]
+            arguments = call.get("arguments", {})
             result = self.tools.execute(name, arguments)
             trace.append(
                 {
                     "step": index,
                     "tool": result.name,
+                    "call_id": call.get("call_id", ""),
+                    "source": call.get("source", "deterministic_policy"),
                     "arguments": arguments,
                     "ok": result.ok,
                     "parameter_valid": result.error_type != "invalid_arguments",
@@ -284,13 +486,57 @@ class DiagnosticAgent:
             agent_status = "completed"
 
         generated = self.assistant.generate_from_result(base, trace)
+
+        alarm_codes = sorted(set(re.findall(ALARM_CODE_PATTERN, resolved_query.upper())))
+        status_tool = next(
+            (item for item in trace if item["tool"] == "get_equipment_status" and item["ok"]),
+            None,
+        )
+        equipment_id = session_context.get("equipment_id") or "SIM-CNC-001"
+        if status_tool:
+            equipment_id = status_tool["arguments"].get("equipment_id", equipment_id)
+        next_context = {
+            "equipment_id": equipment_id,
+            "alarm_codes": alarm_codes or session_context.get("alarm_codes", []),
+            "subsystem": base.get("subsystem") or session_context.get("subsystem", ""),
+            "last_query": query,
+            "last_resolved_query": resolved_query,
+            "last_agent_status": agent_status,
+        }
+
+        if session_id and self.session_store is not None:
+            self.session_store.update_session_context(session_id, next_context)
+            self.session_store.add_message(
+                session_id,
+                "assistant",
+                base.get("answer", ""),
+                {
+                    "agent_status": agent_status,
+                    "citation_count": len(base.get("citations", [])),
+                    "tool_count": len(trace),
+                    "planner_mode": planning_meta.get("mode"),
+                },
+            )
+
+        planner_type = (
+            "guarded_model_function_calling"
+            if planning_meta.get("mode") == "guarded_model_function_calling"
+            else "deterministic_allowlist_fallback"
+            if planning_meta.get("mode") == "deterministic_fallback"
+            else "deterministic_allowlist"
+        )
         return {
             **base,
+            "original_query": query,
+            "query_rewrite": rewrite_meta,
+            "session_id": session_id,
+            "conversation_context": next_context,
             "agent_trace": trace,
+            "tool_planning": planning_meta,
             "generation": generated,
             "agent_status": agent_status,
             "safety_fallback_active": safety_fallback_active,
             "needs_human_confirmation": bool(handoff_reasons),
             "handoff_reasons": handoff_reasons,
-            "planner_type": "deterministic_allowlist",
+            "planner_type": planner_type,
         }

@@ -13,3 +13,6 @@ dist/
 *.key
 *.pem
 *.zip
+*.db
+*.sqlite
+*.sqlite3

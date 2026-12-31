@@ -1,6 +1,6 @@
 # 工业设备知识库与故障辅助诊断系统
 
-这是一个可运行的工业设备知识库与可解释故障辅助诊断原型，面向数控加工中心。项目覆盖知识文档入库、中文文本分块、多检索基线、报警码映射、规则推理、冲突检测、风险提示、证据引用、未知输入拒答、独立 holdout 评测、黄金证据评测、公开 AI4I 传感器失败风险评测、可选智谱模型生成、白名单工具编排、FastAPI/Docker 交付和可复现模型行为评测。
+这是一个可运行的工业设备知识库与可解释故障辅助诊断原型，面向数控加工中心。项目覆盖知识文档入库、中文文本分块、多检索基线、报警码映射、规则推理、冲突检测、风险提示、证据引用、未知输入拒答、独立 holdout 评测、黄金证据评测、公开 AI4I 传感器失败风险评测、可选智谱模型生成、SQLite 设备/工单/会话数据、多轮追问、受约束 function calling、白名单工具编排、FastAPI/Docker 交付和可复现模型行为评测。
 
 项目中的设备资料、故障规则和评测案例均为**自建脱敏仿真数据**。它们用于展示完整的工业知识库和 RAG 应用方法，不代表任何真实工厂、品牌或机床型号的维修手册。
 
@@ -18,8 +18,11 @@
 - 初步判断、检查顺序和处置动作关联知识库片段
 - 生成带证据片段和安全约束的 system/user 消息，支持从环境变量读取智谱配置并调用 Chat Completions
 - 模型只负责基于本地检索、规则和安全状态组织回答；引用缺失、格式不合规或出现未否定的危险继续运行建议时降级到规则基线
-- 提供固定白名单工具编排器：报警码查询、知识检索、模拟设备状态查询；记录参数、结果摘要、耗时、错误类型、引用 ID 和人工接管状态
-- 提供 FastAPI `/health`、`/diagnose`、`/agent/diagnose`、`/metrics`，包含请求 ID、参数校验、统一错误结构和访问日志
+- 提供固定白名单工具编排器：报警码查询、知识检索、SQLite 设备状态查询、维修工单历史查询；记录参数、结果摘要、耗时、错误类型、引用 ID 和人工接管状态
+- 提供 SQLite 仿真业务库，参数化查询设备、报警事件、工单、会话和消息；数据库在容器 outputs 卷内自动初始化，不提交二进制库文件
+- 支持跨请求会话持久化和“它/该报警/第二步”等短追问的确定性上下文补全，并在响应中返回查询改写记录
+- 提供可选的模型 function-calling 规划适配：模型只能生成已声明工具的调用请求，本地仍执行白名单、参数、超时、证据检索和报警安全护栏；失败自动回退确定性规划
+- 提供 FastAPI `/health`、`/diagnose`、`/agent/diagnose`、`/sessions`、`/sessions/{session_id}`、`/metrics`，包含请求 ID、参数校验、统一错误结构和访问日志
 - 统计 Recall@k、MRR、故障 Top-1/Top-3、黄金证据 Recall/Precision、安全提示 F1、OOD 拒答、模型格式/引用/行为指标、工具成功率和重复延迟
 - 比较向量检索、词面检索、BM25 和混合检索的消融结果
 - 通过 holdout、OOD 和黄金证据标注评估未见表达、拒答和引用质量
@@ -53,9 +56,12 @@ industrial_equipment_diagnosis/
 │   └── public/ai4i2020.csv
 ├── src/industrial_diagnosis/
 │   ├── config.py
+│   ├── database.py
+│   ├── conversation.py
 │   ├── llm.py
 │   ├── prompting.py
 │   ├── safety_text.py
+│   ├── tool_calling.py
 │   ├── tools.py
 │   ├── schemas.py
 │   ├── ingestion.py
@@ -89,11 +95,11 @@ industrial_equipment_diagnosis/
     └── figures/
 ```
 
-> **为什么目录还叫 `v0.5.0`：** 带 `.git` 提交历史、GitHub 远端和已推送版本的工作目录是 `industrial_equipment_diagnosis_v0.5.0`；最初解压的 `v0.6.0` 目录只是源码副本，没有 Git 历史。因此开发和提交保留在 `v0.5.0` 文件夹内，但 `pyproject.toml`、FastAPI 版本、Docker 镜像标签和发布 ZIP 均使用 `0.6.0`。文件夹名是历史工作区名称，不代表软件版本。
+> **为什么目录还叫 `v0.5.0`：** 带 `.git` 提交历史、GitHub 远端和已推送版本的工作目录是 `industrial_equipment_diagnosis_v0.5.0`；最初解压的 `v0.6.0` 目录只是源码副本，没有 Git 历史。因此开发和提交保留在 `v0.5.0` 文件夹内，但 `pyproject.toml`、FastAPI 版本、Docker 镜像标签和发布 ZIP 均使用当前版本号。文件夹名是历史工作区名称，不代表软件版本。
 
 ## 升级版运行方式
 
-项目 0.6.0 包含可选智谱模型生成、固定白名单工具编排、FastAPI 接口、Docker 交付和模型行为评测。密钥只从环境变量读取，不写入源码、README、测试产物、日志或压缩包。
+项目 0.7.0 包含可选智谱模型生成、SQLite 仿真业务库、多轮会话、受控 function calling、固定白名单工具编排、FastAPI 接口、Docker 交付和模型行为评测。密钥只从环境变量读取，不写入源码、README、测试产物、日志或压缩包。
 
 ### 离线诊断
 
@@ -136,10 +142,12 @@ python run_project.py --serve --agent --host 127.0.0.1 --port 8000
 
 - `GET /health`：健康检查和请求 ID
 - `POST /diagnose`：规则诊断；启用 LLM 后可返回模型组织的回答
-- `POST /agent/diagnose`：执行固定白名单工具编排并返回 `agent_trace`、`agent_status`、`needs_human_confirmation`
+- `POST /agent/diagnose`：执行白名单工具编排并返回 `agent_trace`、`agent_status`、`needs_human_confirmation`、`query_rewrite` 和 `tool_planning`
+- `POST /sessions`：创建 SQLite 持久化会话
+- `GET /sessions/{session_id}`：读取会话上下文和历史消息
 - `GET /metrics`：返回运行时间、请求数、错误数、模型和 Agent 状态
 
-请求体示例：
+无会话请求体示例：
 
 ```json
 {
@@ -149,7 +157,24 @@ python run_project.py --serve --agent --host 127.0.0.1 --port 8000
 }
 ```
 
-Agent 只能调用 `lookup_alarm_code`、`search_equipment_knowledge` 和 `get_equipment_status`。它不是模型自主规划或任意代码执行 Agent；工具选择由本地确定性流程决定，模型不能绕过报警冲突、未知报警和安全拒答规则。
+多轮调用先创建会话：
+
+```powershell
+$session = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/sessions" `
+  -ContentType "application/json" -Body '{"equipment_id":"SIM-CNC-001"}'
+
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/agent/diagnose" `
+  -ContentType "application/json" `
+  -Body (@{ query = "ALM-510 自动换刀超时"; session_id = $session.session_id } | ConvertTo-Json)
+
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/agent/diagnose" `
+  -ContentType "application/json" `
+  -Body (@{ query = "第二步应该检查什么？"; session_id = $session.session_id } | ConvertTo-Json)
+```
+
+Agent 只能调用 `lookup_alarm_code`、`search_equipment_knowledge`、`get_equipment_status` 和 `query_maintenance_history`。默认使用本地确定性规划器；设置 `AGENT_TOOL_PLANNER=function_calling` 或 CLI 参数 `--function-calling` 且启用在线模型后，模型可以生成符合 schema 的工具调用请求，但工具名、参数、SQL 只读查询、超时、报警冲突、证据检索和安全拒答仍由本地代码控制。非法工具请求会被拒绝，模型规划失败时回退确定性规划。它不是任意代码执行、可写数据库或无限制自主 Agent。
+
+SQLite 数据库默认位于 `outputs/equipment_operations.db`，可用 `EQUIPMENT_DATABASE_PATH` 覆盖。库内设备、报警和工单均为仿真种子数据；会话消息只保存诊断问题、回答摘要和工具状态，不保存 API Key。
 
 ### 模型行为评测
 
@@ -179,8 +204,8 @@ python run_project.py --model-eval-online --model-eval-max-cases 10
 ### Docker
 
 ```powershell
-docker build -t industrial-equipment-diagnosis:0.6.0 .
-docker run --rm -p 8000:8000 industrial-equipment-diagnosis:0.6.0
+docker build -t industrial-equipment-diagnosis:0.7.0 .
+docker run --rm -p 8000:8000 industrial-equipment-diagnosis:0.7.0
 ```
 
 需要模型生成和持久化 outputs 时：
@@ -190,11 +215,12 @@ docker run --rm -p 8000:8000 `
   -e ZHIPU_API_KEY=$env:ZHIPU_API_KEY `
   -e ZHIPU_MODEL=glm-5.4 `
   -e LLM_ENABLED=1 `
+  -e AGENT_TOOL_PLANNER=deterministic `
   -v "${PWD}/outputs:/app/outputs" `
-  industrial-equipment-diagnosis:0.6.0
+  industrial-equipment-diagnosis:0.7.0
 ```
 
-容器默认启动 `--agent`，但不会在未提供 Key 时强制启用 LLM；无 Key 时仍可运行确定性规则和工具接口。GitHub Actions 的 `docker-smoke` 任务会在标准 Linux Runner 上实际执行镜像构建、容器启动、`/health` 轮询和 `/agent/diagnose` POST 冒烟。
+容器默认启动 `--agent`，但不会在未提供 Key 时强制启用 LLM；无 Key 时仍可运行确定性规则和工具接口。GitHub Actions 的 `docker-smoke` 任务会在标准 Linux Runner 上实际执行镜像构建、容器启动、`/health` 轮询、`/agent/diagnose` POST 冒烟和多轮会话冒烟。v0.7.0 本机 Docker 复验记录见 `outputs/v0.7.0-verification.md`，完整接口响应见 `outputs/v0.7.0-docker-smoke.json`。
 
 ## 运行方式
 
@@ -214,6 +240,8 @@ python run_project.py
 python -m pytest -q
 ```
 
+0.7.0 本地离线测试为 `35 passed, 1 skipped`；跳过项是需要显式环境变量和真实 Key 的在线测试。新增测试覆盖 SQLite 参数化查询、SQL 注入输入、工单历史、function schema、非法工具调用拒绝、规划失败回退、会话持久化和多轮 HTTP API。
+
 默认测试不访问外网。真实模型冒烟测试使用 `online` marker 并默认跳过；只有显式设置 `RUN_ONLINE_TESTS=1` 且提供 `ZHIPU_API_KEY` 时才执行：
 
 ```powershell
@@ -224,7 +252,7 @@ python -m pytest tests/test_online_smoke.py -m online -q
 启动本地 JSON API：
 
 ```bash
-python run_project.py --serve --host 127.0.0.1 --port 8000
+python run_project.py --serve --agent --host 127.0.0.1 --port 8000
 ```
 
 健康检查使用 `GET /health`，诊断请求使用 `POST /diagnose`，请求体包含 `query`，也可以传入 `top_k`、`mode` 和 `filters`。
